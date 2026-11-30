@@ -1,13 +1,12 @@
 //! How the composer draws itself: the editor, its attachments and the two rows
 //! of local settings and actions.
-use super::{AgentComposer, ComposerEvent, glyph};
-use crate::context::ContextKind;
+use super::{AgentComposer, ComposerEvent};
 use gpui_kit::assets::IconName as Glyph;
 use gpui_kit::component::{
     ActiveTheme, Disableable, Icon, Selectable, Sizable,
     button::{Button, ButtonVariants},
     h_flex,
-    input::Textarea,
+    input::{InputToken, Textarea},
     select::Select,
     v_flex,
 };
@@ -95,23 +94,8 @@ impl Render for AgentComposer {
                 .debug_selector(|| "context-trigger".into())
                 .child(self.context.clone()),
         );
-        for &r in self.context.read(cx).selected() {
-            attachments = attachments.child(
-                div()
-                    .debug_selector(move || format!("chip-{}", r.id))
-                    .child(
-                        Button::new(r.id)
-                            .xsmall()
-                            .icon(glyph(r.kind))
-                            .label(format!("{}  ×", r.name))
-                            .tooltip(format!("Remove {}", r.name))
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.context.update(cx, |p, cx| p.remove(r.id, cx));
-                                cx.notify();
-                            })),
-                    ),
-            );
-        }
+        // References are written into the prompt as atomic `@name` tokens, so
+        // there is no second place to keep them.
         for &name in &self.skills {
             attachments = attachments.child(
                 Button::new(name)
@@ -155,6 +139,15 @@ impl Render for AgentComposer {
         box_view = box_view
             .child(
                 Textarea::new(&self.editor)
+                    .token(|span, _, _| {
+                        let chip = InputToken::new(span);
+                        let item = crate::fixtures::FIXTURES
+                            .iter()
+                            .find(|item| item.id == span.token().id().as_ref());
+                        chip.when_some(item, |chip, item| {
+                            chip.icon(crate::context_picker::glyph(item.kind))
+                        })
+                    })
                     .appearance(false)
                     .aria_label("Agent prompt")
                     .accessibility_id("agent-prompt"),
@@ -169,20 +162,6 @@ impl Render for AgentComposer {
                             .min_w_0()
                             .items_center()
                             .gap_1()
-                            .child(
-                                Button::new("attach-resource")
-                                    .small()
-                                    .ghost()
-                                    .icon(Glyph::AtSign)
-                                    .tooltip("Mention a resource")
-                                    .on_click(cx.listener(|this, _, w, cx| {
-                                        this.skill_menu = false;
-                                        this.context.update(cx, |p, cx| {
-                                            p.show(Some(ContextKind::Resource), "", w, cx)
-                                        });
-                                        cx.notify();
-                                    })),
-                            )
                             .child(
                                 Button::new("choose-skill")
                                     .small()

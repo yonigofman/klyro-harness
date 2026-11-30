@@ -22,15 +22,18 @@ fn first_session_from_an_empty_workspace(cx: &mut TestAppContext) {
 
 #[test]
 fn a_new_chat_can_resolve_one_attached_deployment_or_offer_a_choice() {
-    use crate::composer::Prompt;
     use crate::fixtures::{FIXTURES, SAMPLES};
     use crate::sessions::{RunState, Session, SessionIds};
+    use crate::{composer::Prompt, context::ContextMention};
     let mut prompt = Prompt {
-        text: "Review the worker".into(),
+        text: "Review @queue-worker".into(),
         mode: "Ask",
         model: "Atlas",
         effort: None,
-        context: vec![FIXTURES[4]],
+        context: vec![ContextMention {
+            item: FIXTURES[4],
+            range: 7..20,
+        }],
         skills: vec![],
     };
     let mut ids = SessionIds::default();
@@ -38,7 +41,11 @@ fn a_new_chat_can_resolve_one_attached_deployment_or_offer_a_choice() {
     assert!(matches!(worker.submit(&prompt), RunState::Reading));
     assert_eq!(worker.turns[0].answer, Some(SAMPLES[1].answer));
     assert!(matches!(worker.turns[0].state, RunState::Reading));
-    prompt.context.push(FIXTURES[0]);
+    prompt.text.push_str(" and @checkout-api");
+    prompt.context.push(ContextMention {
+        item: FIXTURES[0],
+        range: 25..38,
+    });
     let mut ambiguous = Session::empty(ids.allocate(), String::new());
     assert!(matches!(ambiguous.submit(&prompt), RunState::Complete));
     assert!(ambiguous.snapshot.is_none());

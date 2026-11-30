@@ -22,11 +22,14 @@ fn completion_and_stop_stay_with_the_originating_session(cx: &mut TestAppContext
     cx.update(|_, cx| {
         let p = &workspace.read(cx).sessions().all()[0].turns[0].prompt;
         assert_eq!(
-            p.context.iter().map(|r| r.id).collect::<Vec<_>>(),
+            p.context.iter().map(|r| r.item.id).collect::<Vec<_>>(),
             ["sample:deploy:staging:queue-worker"]
         );
         assert_eq!(p.skills, ["probe-analysis"]);
-        assert_eq!(p.text, "Review \nCompare with yesterday");
+        assert_eq!(
+            p.text, "Review @queue-worker \nCompare with yesterday",
+            "the reference stays where it was written"
+        );
     });
     cx.simulate_keystrokes("escape");
     cx.simulate_keystrokes("ctrl-pagedown");
@@ -87,24 +90,58 @@ fn attachment_picker_filters_and_toggles_typed_references(cx: &mut TestAppContex
         "ctrl-a"
     });
     cx.simulate_input("checkout-api");
-    cx.simulate_keystrokes("enter");
-    cx.simulate_keystrokes("enter");
-    cx.simulate_keystrokes("enter");
+    // Enter toggles membership of the same filtered row.
+    for expected in [1, 0, 1] {
+        cx.simulate_keystrokes("enter");
+        cx.update(|_, cx| {
+            assert_eq!(
+                workspace
+                    .read(cx)
+                    .composer_at(0)
+                    .read(cx)
+                    .draft(cx)
+                    .context
+                    .len(),
+                expected
+            );
+        });
+    }
+    let all = cx.debug_bounds("context-tab-All").unwrap().center();
+    cx.simulate_click(all, Modifiers::none());
+    cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-a backspace"
+    } else {
+        "ctrl-a backspace"
+    });
+    for id in ["sample:deploy:staging:checkout-api", "sample:file:rollout"] {
+        let row = cx.debug_bounds(id).expect("visible resource").center();
+        cx.simulate_click(row, Modifiers::none());
+    }
     cx.simulate_keystrokes("escape");
     assert!(cx.debug_bounds("context-panel").is_none());
+    // Three references were chosen, so the prompt now holds three tokens.
+    cx.update(|_, cx| {
+        let composer = workspace.read(cx).composer_at(0).read(cx);
+        assert_eq!(composer.draft(cx).context.len(), 3);
+        assert!(
+            composer.draft(cx).text.contains("@probe-events.log"),
+            "a reference is written into the prompt"
+        );
+    });
+    // Deselecting it in the picker takes the token back out of the prompt.
     let trigger = cx.debug_bounds("context-trigger").unwrap().center();
-    let log_chip = cx
-        .debug_bounds("chip-sample:log:checkout-probes")
-        .unwrap()
-        .center();
-    cx.simulate_click(log_chip, Modifiers::none());
-    assert!(cx.debug_bounds("chip-sample:log:checkout-probes").is_none());
     cx.simulate_click(trigger, Modifiers::none());
-    let recent = cx
+    let log = cx
         .debug_bounds("sample:log:checkout-probes")
         .unwrap()
         .center();
-    cx.simulate_click(recent, Modifiers::none());
+    cx.simulate_click(log, Modifiers::none());
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let composer = workspace.read(cx).composer_at(0).read(cx);
+        assert_eq!(composer.draft(cx).context.len(), 2);
+        assert!(!composer.draft(cx).text.contains("@probe-events.log"));
+    });
     let tab = cx.debug_bounds("context-tab-Metrics").unwrap().center();
     cx.simulate_click(tab, Modifiers::none());
     cx.simulate_input("ready");
@@ -117,11 +154,13 @@ fn attachment_picker_filters_and_toggles_typed_references(cx: &mut TestAppContex
             .prompt
             .context;
         assert_eq!(
-            refs.iter().map(|r| r.kind).collect::<Vec<_>>(),
+            refs.iter().map(|r| r.item.kind).collect::<Vec<_>>(),
             [
-                crate::context::ContextKind::Log,
+                crate::context::ContextKind::Resource,
+                crate::context::ContextKind::File,
                 crate::context::ContextKind::Metric
-            ]
+            ],
+            "the prompt carries its references in the order they were written"
         );
     });
 }
@@ -195,5 +234,215 @@ fn prompt_settings_focus_and_execution(cx: &mut TestAppContext) {
             RunState::Complete
         ));
         assert!(!workspace.read(cx).composer_at(0).read(cx).running);
+    });
+}
+
+#[gpui_kit::test]
+fn mentions_keep_their_exact_positions_when_copied_and_sent(cx: &mut TestAppContext) {
+    let (workspace, mut harness) = workspace(cx);
+    let cx = &mut harness;
+    cx.simulate_keystrokes(COMPOSER_KEY);
+    // The first spelling is ordinary text. Only the two picker insertions are tags.
+    cx.update(|_, cx| {
+        cx.write_to_clipboard(gpui_kit::ClipboardItem::new_string(
+            "  λ @checkout-api stays plain. ".into(),
+        ))
+    });
+    cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-v"
+    } else {
+        "ctrl-v"
+    });
+    for suffix in ["has a problem. Compare ", "again."] {
+        cx.simulate_input("@");
+        cx.executor()
+            .advance_clock(std::time::Duration::from_millis(200));
+        cx.run_until_parked();
+        cx.simulate_input("checkout");
+        cx.simulate_keystrokes("enter");
+        assert!(cx.debug_bounds("context-panel").is_none());
+        cx.simulate_input(suffix);
+    }
+    let original = cx.update(|_, cx| workspace.read(cx).active_composer().read(cx).draft(cx));
+    let spans = |text: &str| {
+        text.match_indices("@checkout-api")
+            .skip(1)
+            .map(|(i, label)| i..i + label.len())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        original.text,
+        "  λ @checkout-api stays plain. @checkout-api has a problem. Compare @checkout-api again."
+    );
+    assert_eq!(
+        original
+            .context
+            .iter()
+            .map(|m| m.range.clone())
+            .collect::<Vec<_>>(),
+        spans(&original.text)
+    );
+    cx.update(|w, cx| {
+        workspace.update(cx, |ws, cx| {
+            ws.duplicate_session(ws.sessions().active_id().unwrap(), w, cx);
+        })
+    });
+    cx.update(|_, cx| {
+        assert_eq!(
+            workspace.read(cx).active_composer().read(cx).draft(cx),
+            original
+        )
+    });
+    cx.simulate_keystrokes(COMPOSER_KEY);
+    cx.simulate_keystrokes("enter");
+    cx.update(|_, cx| {
+        let ws = workspace.read(cx);
+        let prompt = &ws.sessions().active().unwrap().turns.last().unwrap().prompt;
+        assert_eq!(prompt.text, original.text.trim());
+        assert_eq!(
+            prompt
+                .context
+                .iter()
+                .map(|m| m.range.clone())
+                .collect::<Vec<_>>(),
+            spans(&prompt.text)
+        );
+        assert!(
+            prompt
+                .context
+                .iter()
+                .all(|m| m.item.id == "sample:deploy:staging:checkout-api")
+        );
+        assert_eq!(ws.composer_at(0).read(cx).draft(cx), original);
+    });
+}
+
+#[gpui_kit::test]
+fn deleting_an_inline_tag_detaches_it_from_the_picker(cx: &mut TestAppContext) {
+    let (workspace, mut harness) = workspace(cx);
+    let cx = &mut harness;
+    cx.simulate_keystrokes(COMPOSER_KEY);
+    cx.simulate_input("Investigate @");
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(200));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter backspace backspace");
+    assert!(cx.debug_bounds("context-panel").is_none());
+    cx.update(|_, cx| {
+        let draft = workspace.read(cx).active_composer().read(cx).draft(cx);
+        assert_eq!(draft.text, "Investigate ");
+        assert!(draft.context.is_empty());
+    });
+    let trigger = cx.debug_bounds("context-trigger").unwrap().center();
+    cx.simulate_click(trigger, Modifiers::none());
+    let row = cx
+        .debug_bounds("sample:deploy:staging:checkout-api")
+        .unwrap()
+        .center();
+    cx.simulate_click(row, Modifiers::none());
+    cx.simulate_keystrokes("escape");
+    cx.simulate_input("has a problem");
+    cx.update(|_, cx| {
+        let draft = workspace.read(cx).active_composer().read(cx).draft(cx);
+        assert_eq!(draft.text, "Investigate @checkout-api has a problem");
+        assert_eq!(draft.context.len(), 1);
+    });
+}
+
+#[gpui_kit::test]
+fn a_mention_inserted_mid_sentence_keeps_punctuation_and_undo_history(cx: &mut TestAppContext) {
+    let (workspace, mut harness) = workspace(cx);
+    let cx = &mut harness;
+    cx.simulate_keystrokes(COMPOSER_KEY);
+    cx.simulate_input("Inspect () first.");
+    cx.update(|_, cx| {
+        let editor = workspace.read(cx).active_composer().read(cx).editor.clone();
+        editor.update(cx, |input, cx| input.set_selected_range(9..9, cx));
+    });
+    cx.simulate_input("@");
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(200));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("enter");
+    cx.update(|_, cx| {
+        let draft = workspace.read(cx).active_composer().read(cx).draft(cx);
+        assert_eq!(draft.text, "Inspect (@checkout-api) first.");
+        assert_eq!(draft.context[0].range, 9..22);
+    });
+    cx.simulate_keystrokes("backspace");
+    cx.update(|_, cx| {
+        let draft = workspace.read(cx).active_composer().read(cx).draft(cx);
+        assert_eq!(draft.text, "Inspect () first.");
+        assert!(draft.context.is_empty());
+    });
+    cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-z"
+    } else {
+        "ctrl-z"
+    });
+    cx.update(|_, cx| {
+        let draft = workspace.read(cx).active_composer().read(cx).draft(cx);
+        assert_eq!(draft.text, "Inspect (@checkout-api) first.");
+        assert_eq!(draft.context[0].range, 9..22);
+    });
+}
+
+#[gpui_kit::test]
+fn horizontal_arrows_switch_picker_types_and_keep_the_query(cx: &mut TestAppContext) {
+    let (workspace, mut harness) = workspace(cx);
+    let cx = &mut harness;
+    let trigger = cx.debug_bounds("context-trigger").unwrap().center();
+    cx.simulate_click(trigger, Modifiers::none());
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(250));
+    cx.run_until_parked();
+    cx.simulate_input("checkout-api");
+    // All → Metrics by wrapping left. Only the checkout gauge matches this query.
+    cx.simulate_keystrokes("left");
+    assert!(cx.debug_bounds("sample:metric:ready-replicas").is_some());
+    assert!(cx.debug_bounds("sample:metric:worker-memory").is_none());
+    assert!(
+        cx.debug_bounds("sample:deploy:staging:checkout-api")
+            .is_none()
+    );
+    cx.simulate_keystrokes("enter right right"); // Files, with the same query
+    assert!(cx.debug_bounds("context-empty").is_some());
+    cx.simulate_keystrokes("right");
+    assert!(
+        cx.debug_bounds("sample:deploy:staging:checkout-api")
+            .is_some()
+    );
+    assert!(cx.debug_bounds("sample:log:checkout-probes").is_none());
+    cx.simulate_keystrokes("right enter escape"); // Logs
+    assert!(cx.debug_bounds("context-panel").is_none());
+    cx.update(|w, cx| {
+        let composer = workspace.read(cx).active_composer().read(cx);
+        let draft = composer.draft(cx);
+        assert_eq!(
+            draft
+                .context
+                .iter()
+                .map(|m| m.item.name)
+                .collect::<Vec<_>>(),
+            ["ready_replicas", "probe-events.log"]
+        );
+        assert!(composer.editor.focus_handle(cx).is_focused(w));
+    });
+
+    // @ opens Resources directly. Right selects Logs and Down selects its second row.
+    cx.simulate_input("@");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("right down enter");
+    assert!(cx.debug_bounds("context-panel").is_none());
+    cx.simulate_input("ac");
+    cx.simulate_keystrokes("left");
+    cx.simulate_input("b");
+    cx.update(|_, cx| {
+        let draft = workspace.read(cx).active_composer().read(cx).draft(cx);
+        assert_eq!(
+            draft.context.last().unwrap().item.name,
+            "previous-container.log"
+        );
+        assert!(draft.text.ends_with("abc"));
     });
 }

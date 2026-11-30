@@ -4,11 +4,12 @@
 //! One composer belongs to one session, so switching sessions never moves a
 //! draft. All selectable data is synthetic; [`Draft`] is the snapshot a
 //! duplicate adopts and Phase 02 persists.
+mod references;
 mod view;
 
 use crate::{
-    context::{ContextKind, ContextRef},
-    context_picker::{ContextPicker, PickerEvent, glyph},
+    context::{ContextKind, ContextMention},
+    context_picker::{ContextPicker, PickerEvent},
 };
 use gpui_kit::{
     component::{
@@ -102,15 +103,19 @@ fn completion(text: &str, cursor: usize) -> Option<(Trigger, Range<usize>, &str)
         .rfind(char::is_whitespace)
         .map_or(0, |i| i + prefix[i..].chars().next().unwrap().len_utf8());
     let word = &prefix[start..];
-    let picker = match word.as_bytes().first()? {
-        b'@' => Trigger::Resources,
-        b'/' => Trigger::Skills,
-        _ => return None,
-    };
+    if let Some(at) = word.rfind('@')
+        && word[..at]
+            .chars()
+            .next_back()
+            .is_none_or(|c| matches!(c, '(' | '[' | '{' | '"' | '\''))
+    {
+        return Some((Trigger::Resources, start + at..cursor, &word[at + 1..]));
+    }
+    let query = word.strip_prefix('/')?;
     let end = text[cursor..]
         .find(char::is_whitespace)
         .map_or(text.len(), |i| cursor + i);
-    Some((picker, start..end, &word[1..]))
+    Some((Trigger::Skills, start..end, query))
 }
 
 /// The agent modes this local build offers.
@@ -127,7 +132,7 @@ pub struct Draft {
     pub mode: &'static str,
     pub model: &'static str,
     pub effort: Option<&'static str>,
-    pub context: Vec<ContextRef>,
+    pub context: Vec<ContextMention>,
     pub skills: Vec<&'static str>,
     /// Mock context estimate for the conversation so far, in the same units
     /// the composer's usage indicator reports.
@@ -140,7 +145,7 @@ pub struct Prompt {
     pub mode: &'static str,
     pub model: &'static str,
     pub effort: Option<&'static str>,
-    pub context: Vec<ContextRef>,
+    pub context: Vec<ContextMention>,
     pub skills: Vec<&'static str>,
 }
 pub enum ComposerEvent {
@@ -159,7 +164,6 @@ pub struct AgentComposer {
     context: Entity<ContextPicker>,
     skills: Vec<&'static str>,
     skill_menu: bool,
-    mention_active: bool,
     highlighted: usize,
     pub running: bool,
     history_units: usize,
@@ -228,27 +232,28 @@ impl AgentComposer {
         let context = cx.new(|cx| ContextPicker::new(catalog_unavailable, window, cx));
         cx.subscribe_in(&context, window, |this, _, event, window, cx| {
             match event {
-                PickerEvent::Changed if this.mention_active => {
-                    this.mention_active = false;
-                    this.consume_token(Trigger::Resources, window, cx);
+                PickerEvent::Picked { item, mention } => {
+                    this.pick_reference(*item, *mention, window, cx)
                 }
-                PickerEvent::Dismissed => {
-                    this.mention_active = false;
-                    this.focus(window, cx);
-                }
-                _ => {}
+                PickerEvent::Dismissed => this.focus(window, cx),
             }
             cx.notify();
         })
         .detach();
         cx.subscribe_in(&editor, window, |this, _, event, window, cx| {
             if matches!(event, InputEvent::Change) {
+                this.refresh_selection(cx);
                 let input = this.editor.read(cx);
                 let value = input.value();
-                let token = completion(&value, input.cursor());
+                let token = completion(&value, input.cursor()).filter(|(_, range, _)| {
+                    input.focus_handle(cx).is_focused(window)
+                        && !input
+                            .tokens()
+                            .iter()
+                            .any(|span| span.range().contains(&range.start))
+                });
                 this.skill_menu = matches!(token, Some((Trigger::Skills, _, _)));
                 if let Some((Trigger::Resources, _, query)) = token {
-                    this.mention_active = true;
                     this.context.update(cx, |p, cx| {
                         p.show(Some(ContextKind::Resource), query, window, cx)
                     });
@@ -268,7 +273,6 @@ impl AgentComposer {
             context,
             skills: Vec::new(),
             skill_menu: false,
-            mention_active: false,
             highlighted: 0,
             running: false,
             history_units: 0,
@@ -291,7 +295,7 @@ impl AgentComposer {
                 .unwrap_or(MODES[0]),
             model: self.model.name,
             effort: self.effort.read(cx).selected_value().copied(),
-            context: self.context.read(cx).selected().to_vec(),
+            context: self.references(cx),
             skills: self.skills.clone(),
             context_units: self.history_units,
         }
@@ -302,7 +306,7 @@ impl AgentComposer {
     /// stale record cannot clear the local catalog.
     pub fn restore(&mut self, draft: &Draft, window: &mut Window, cx: &mut Context<Self>) {
         self.editor.update(cx, |input, cx| {
-            input.set_value(draft.text.clone(), window, cx)
+            input.set_value(draft.editor_content(), window, cx)
         });
         if let Some(row) = MODES.iter().position(|mode| *mode == draft.mode) {
             self.mode.update(cx, |state, cx| {
@@ -324,9 +328,7 @@ impl AgentComposer {
             state.set_items(model.efforts.to_vec(), window, cx);
             state.set_selected_index(model.default_effort(draft.effort), window, cx);
         });
-        self.context.update(cx, |picker, cx| {
-            picker.set_selected(draft.context.clone(), cx)
-        });
+        self.refresh_selection(cx);
         self.skills = draft.skills.clone();
         self.history_units = draft.context_units;
         cx.notify();
@@ -383,17 +385,23 @@ impl AgentComposer {
             }
         });
     }
+
     pub fn close_picker(&mut self, cx: &mut Context<Self>) {
         self.context.update(cx, |p, cx| p.hide(cx));
-        self.mention_active = false;
     }
     fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let text = self.editor.read(cx).value().trim().to_owned();
+        let value = self.editor.read(cx).value();
+        let text = value.trim();
         if text.is_empty() || self.running {
             return;
         }
+        let leading = value.len() - value.trim_start().len();
+        let mut context = self.references(cx);
+        for mention in &mut context {
+            mention.range = mention.range.start - leading..mention.range.end - leading;
+        }
         let prompt = Prompt {
-            text,
+            text: text.to_owned(),
             mode: self
                 .mode
                 .read(cx)
@@ -402,13 +410,15 @@ impl AgentComposer {
                 .unwrap_or("Ask"),
             model: self.model.name,
             effort: self.effort.read(cx).selected_value().copied(),
-            context: self.context.update(cx, |p, cx| p.take_selected(cx)),
+            context,
             skills: std::mem::take(&mut self.skills),
         };
         self.history_units += prompt.text.len().div_ceil(4) + prompt.context.len() * 128;
         self.running = true;
         self.skill_menu = false;
         self.close_picker(cx);
+        self.context
+            .update(cx, |picker, cx| picker.set_selected(vec![], cx));
         self.editor.update(cx, |input, cx| {
             input.set_value("", window, cx);
             input.focus(window, cx)

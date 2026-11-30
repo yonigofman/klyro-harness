@@ -89,6 +89,15 @@ impl Shots {
         });
         self.shot(window, "conversation-evidence", cx).await?;
 
+        // A complete exchange: the person's prompt and the reply it drew,
+        // with the actions that act on that reply.
+        cx.update(|cx| {
+            workspace.update(cx, |shell, cx| {
+                shell.seed_turn("Is the failing replica in the endpoints?", cx)
+            })
+        });
+        self.shot(window, "conversation-turn", cx).await?;
+
         // The command palette over the workspace.
         // The palette is a modal layer, so it is driven through the
         // workspace rather than through the focused element's key path.
@@ -136,6 +145,40 @@ impl Shots {
                 .ok();
         });
         self.shot(empty_window, "new-session", cx).await?;
+
+        // Use the same typed draft restoration and Enter action as a duplicated session.
+        let item = crate::fixtures::FIXTURES[0];
+        let label = format!("@{}", item.name);
+        cx.update(|cx| {
+            empty_window.update(cx, |_, window, cx| {
+                let composer = empty.read(cx).active_composer().clone();
+                composer.update(cx, |composer, cx| {
+                    let mut draft = composer.draft(cx);
+                    draft.text =
+                        format!("{label} has a problem. Which replica failed its readiness check?");
+                    draft.context = vec![crate::context::ContextMention {
+                        range: 0..label.len(),
+                        item,
+                    }];
+                    composer.restore(&draft, window, cx);
+                    composer.focus(window, cx);
+                });
+            })
+        })?;
+        self.shot(empty_window, "inline-mention-draft", cx).await?;
+        cx.update(|cx| {
+            empty_window.update(cx, |_, window, cx| {
+                window.dispatch_action(
+                    Box::new(gpui_kit::component::input::Enter {
+                        secondary: false,
+                        shift: false,
+                    }),
+                    cx,
+                );
+            })
+        })?;
+        cx.background_executor().timer(Duration::from_secs(3)).await;
+        self.shot(empty_window, "inline-mention-sent", cx).await?;
 
         // The collapsed rail at the minimum window size.
         let (compact, _) = cx.update(|cx| open(COMPACT, false, cx));

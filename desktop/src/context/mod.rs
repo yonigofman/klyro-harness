@@ -18,3 +18,10 @@ pub struct ContextRef {
     pub namespace: &'static str,
     pub source: &'static str,
 }
+
+/// One selected occurrence in the prompt, in UTF-8 source bytes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContextMention {
+    pub range: std::ops::Range<usize>,
+    pub item: ContextRef,
+}

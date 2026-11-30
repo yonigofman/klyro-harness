@@ -1,3 +1,4 @@
+use crate::actions::{NextAttachmentType, PreviousAttachmentType};
 use crate::context::{ContextKind, ContextRef};
 use crate::fixtures::FIXTURES;
 use crate::ui;
@@ -41,7 +42,7 @@ enum Catalog {
 }
 
 pub enum PickerEvent {
-    Changed,
+    Picked { item: ContextRef, mention: bool },
     Dismissed,
 }
 
@@ -49,7 +50,8 @@ pub enum PickerEvent {
 pub struct ContextPicker {
     command: Entity<CommandState>,
     open: bool,
-    category: Option<ContextKind>,
+    mention: bool,
+    category_index: usize,
     selected: Vec<ContextRef>,
     recent: Vec<ContextRef>,
     recent_at_open: Vec<ContextRef>,
@@ -62,7 +64,8 @@ impl ContextPicker {
         Self {
             command: cx.new(|cx| CommandState::new(w, cx)),
             open: false,
-            category: None,
+            mention: false,
+            category_index: 0,
             selected: vec![],
             recent: vec![],
             recent_at_open: vec![],
@@ -76,16 +79,10 @@ impl ContextPicker {
     /// Replaces the staged references, as when a duplicated session adopts the
     /// original's draft.
     pub fn set_selected(&mut self, items: Vec<ContextRef>, cx: &mut Context<Self>) {
-        self.selected = items;
-        cx.notify();
-    }
-    pub fn take_selected(&mut self, cx: &mut Context<Self>) -> Vec<ContextRef> {
-        cx.notify();
-        std::mem::take(&mut self.selected)
-    }
-    pub fn remove(&mut self, id: &str, cx: &mut Context<Self>) {
-        self.selected.retain(|item| item.id != id);
-        cx.notify();
+        if self.selected != items {
+            self.selected = items;
+            cx.notify();
+        }
     }
     pub fn show(
         &mut self,
@@ -97,7 +94,11 @@ impl ContextPicker {
         if !self.open {
             self.recent_at_open.clone_from(&self.recent);
         }
-        self.category = category;
+        self.mention = category == Some(ContextKind::Resource);
+        self.category_index = CATEGORIES
+            .iter()
+            .position(|(_, kind)| *kind == category)
+            .unwrap_or(0);
         self.open = true;
         self.command
             .update(cx, |cmd, cx| cmd.set_query(query.to_owned(), w, cx));
@@ -133,17 +134,16 @@ impl ContextPicker {
         self.hide(cx);
         cx.emit(PickerEvent::Dismissed);
     }
-    fn toggle(&mut self, item: ContextRef, cx: &mut Context<Self>) {
-        if self.selected.contains(&item) {
-            self.remove(item.id, cx);
-        } else {
-            self.selected.push(item);
+    fn confirm(&mut self, item: ContextRef, cx: &mut Context<Self>) {
+        if self.mention || !self.selected.contains(&item) {
             self.recent.retain(|other| other.id != item.id);
             self.recent.insert(0, item);
             self.recent.truncate(5);
         }
-        cx.emit(PickerEvent::Changed);
-        cx.notify();
+        cx.emit(PickerEvent::Picked {
+            item,
+            mention: self.mention,
+        });
     }
     fn groups(&self) -> Vec<(&'static str, Vec<ContextRef>)> {
         let mut groups = [
@@ -151,7 +151,8 @@ impl ContextPicker {
             ("Suggested", vec![]),
             ("More context", vec![]),
         ];
-        let accepts = |item: &ContextRef| self.category.is_none_or(|kind| kind == item.kind);
+        let category = CATEGORIES[self.category_index].1;
+        let accepts = |item: &ContextRef| category.is_none_or(|kind| kind == item.kind);
         groups[0]
             .1
             .extend(self.recent_at_open.iter().filter(|r| accepts(r)).copied());
@@ -206,15 +207,17 @@ impl ContextPicker {
                     )
             })
     }
+    fn select_category(&mut self, index: usize, w: &mut Window, cx: &mut Context<Self>) {
+        self.category_index = index;
+        self.command.focus_handle(cx).focus(w, cx);
+        cx.notify();
+    }
+
     fn panel(&self, w: &Window, cx: &Context<Self>) -> Div {
-        let index = CATEGORIES
-            .iter()
-            .position(|(_, kind)| *kind == self.category)
-            .unwrap_or(0);
         let tabs = TabBar::new("context-categories")
             .underline()
             .small()
-            .selected_index(index)
+            .selected_index(self.category_index)
             .children(CATEGORIES.iter().map(|(name, _)| {
                 Tab::new().aria_label(*name).child(
                     div()
@@ -223,12 +226,21 @@ impl ContextPicker {
                 )
             }))
             .on_click(cx.listener(|this, index: &usize, w, cx| {
-                this.category = CATEGORIES[*index].1;
-                this.command.read(cx).focus_handle(cx).focus(w, cx);
-                cx.notify();
+                this.select_category(*index, w, cx);
             }));
         let mut panel = v_flex()
             .debug_selector(|| "context-panel".into())
+            .key_context("ContextPicker")
+            .on_action(cx.listener(|this, _: &PreviousAttachmentType, w, cx| {
+                this.select_category(
+                    (this.category_index + CATEGORIES.len() - 1) % CATEGORIES.len(),
+                    w,
+                    cx,
+                );
+            }))
+            .on_action(cx.listener(|this, _: &NextAttachmentType, w, cx| {
+                this.select_category((this.category_index + 1) % CATEGORIES.len(), w, cx);
+            }))
             .capture_action(
                 cx.listener(|this, _: &gpui_kit::base::actions::Cancel, _, cx| {
                     this.dismiss(cx);
@@ -289,7 +301,7 @@ impl ContextPicker {
                     .get(index.section)
                     .and_then(|(_, rows)| rows.get(index.row))
                 {
-                    let _ = owner.update(cx, |this, cx| this.toggle(r, cx));
+                    let _ = owner.update(cx, |this, cx| this.confirm(r, cx));
                 }
             });
         } else {
@@ -333,7 +345,14 @@ impl ContextPicker {
                 .border_t_1()
                 .border_color(cx.theme().border)
                 .justify_between()
-                .child(ui::caption("↑↓ navigate  ·  Enter toggles", cx))
+                .child(ui::caption(
+                    if self.mention {
+                        "←→ types  ·  ↑↓ rows  ·  Enter inserts"
+                    } else {
+                        "←→ types  ·  ↑↓ rows  ·  Enter toggles"
+                    },
+                    cx,
+                ))
                 .child(ui::caption(format!("{} attached", self.selected.len()), cx))
                 .child(
                     Button::new("close-context")

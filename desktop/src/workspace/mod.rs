@@ -113,6 +113,28 @@ impl Workspace {
         &mut self.store
     }
 
+    /// Submits a prompt into the active session, so a review frame shows a
+    /// complete exchange rather than only the opening finding.
+    #[cfg(feature = "capture")]
+    pub fn seed_turn(&mut self, text: &str, cx: &mut Context<Self>) {
+        let prompt = crate::composer::Prompt {
+            text: text.to_owned(),
+            mode: crate::composer::DEFAULT_MODE,
+            model: "Atlas",
+            effort: Some("Medium"),
+            context: vec![],
+            skills: vec![],
+        };
+        if let Some(session) = self.store.active_mut() {
+            session.submit(&prompt);
+            if let Some(turn) = session.turns.last_mut() {
+                turn.state = crate::sessions::RunState::Complete;
+            }
+        }
+        self.scroll.scroll_to_bottom();
+        cx.notify();
+    }
+
     /// Opens the active session's recorded tool calls and scrolls to them,
     /// for the review frames.
     #[cfg(feature = "capture")]

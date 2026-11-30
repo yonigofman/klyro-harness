@@ -1,6 +1,30 @@
 # Development status
 
-## Current handoff — Phase 01.1 application surfaces await owner review
+## Current checkpoint — owner authorized Phase 02
+
+On 2026-11-30 the owner accepted advancing from the Phase 01.1 checkpoint and requested publication of the session management branch. Re-ran the locked offline suites on that branch. All 26 desktop and four headless tests passed, including inline references and picker navigation. The review frames and earlier visual limitations remain in the review directory.
+
+**Exact next action:** Publish this checkpoint, then implement the bounded asynchronous runtime in the headless agent crate. Verify cancellation, ordering, timeout and policy denial before connecting the CLI and desktop.
+
+## Previous checkpoint — Phase 01.1 attachment picker keyboard navigation
+
+On `phase-01-1-session-management`, the open picker binds bare Left and Right to its five attachment types. Navigation wraps in both directions and preserves the current query and checked items. Clicks and arrow keys use the same category change and return focus to search. The footer lists the shortcuts.
+
+The focused desktop regression `horizontal_arrows_switch_picker_types_and_keep_the_query` passed. It covers paperclip and @ entry, empty results, type changes with a search in progress, row navigation, selection, Escape and ordinary caret movement after dismissal. Formatting and strict Clippy passed for both workspaces, including desktop lint with the capture feature. All 26 desktop tests and four headless tests passed with locked offline dependencies.
+
+**Exact next action:** In the native preview, open **Context**, enter a search, and press ← or → to change type. Try ↑, ↓ and Enter to pick a result. Phase 01.1 awaits owner review. The changes are local and uncommitted.
+
+## Previous checkpoint — Phase 01.1 inline context references
+
+2026-11-30 · `phase-01-1-session-management` at `f1f279b` · local changes await owner review. Session management, the command palette and settings from the branch are present. The prior staged changes and review frames are preserved.
+
+- Reproduced the reported one-versus-three failure. The test toggled the same filtered log three times. It now verifies those transitions and selects three distinct fixture rows to exercise multi-selection.
+- The pinned GPUI Kit textarea inserts an atomic inline tag at the caret. A typed mention returns focus to the sentence on Enter. The paperclip stays open for multiple picks. The editor owns the references, including their exact UTF-8 ranges. Duplicating a draft and sending a prompt preserve the tags alongside any identical plain text. Backspace, undo and picker removal update the draft's attachments.
+- Verified on Apple Silicon macOS. Both workspaces passed formatting and strict Clippy, including the desktop capture feature. All 25 desktop tests and four headless tests passed with locked offline dependencies. The optimized desktop build passed. The native capture harness rendered the tagged sentence in the editor and the submitted message beside the simulated deployment evidence. [Draft](reviews/phase-01-1/inline-mention-draft.png) · [Sent message](reviews/phase-01-1/inline-mention-sent.png)
+
+**Exact next action:** In the native preview, type `@`, select `checkout-api`, press Enter and continue with `has a problem`. Send the prompt and review the reference in the conversation. The pending owner review also covers the application surfaces below. Phase 02 requires separate approval.
+
+## Previous handoff — Phase 01.1 application surfaces await owner review
 
 2026-11-30 · `main` · Apple Silicon macOS, Rust 1.100.1. This checkpoint adds session management and search, a command palette, a settings window, native menus, persistent preferences, reusable conversation components and a development component gallery, on top of a desktop architecture reorganized by capability. All work is local and uncommitted.
 

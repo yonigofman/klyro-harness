@@ -1,6 +1,6 @@
 # Klyro implementation roadmap
 
-Phase 01.1 is awaiting owner review of the session management and application surfaces on Apple Silicon. Its [review frames and limits](reviews/phase-01-1/README.md) are the current checkpoint. The [design sprint review](reviews/phase-01-design-excellence.md) is the current checkpoint. The [final engineering and design audit](reviews/phase-01-final-audit.md) records native screenshots, interaction results, the successful in-process patch and an observed patch failure with restart recovery. See [development status](STATUS.md). Only phases 00–05 are the MVP. Later phases require explicit review. This document supersedes the older milestone ordering in docs/architecture.md.
+The owner authorized Phase 02 on 2026-11-30. Phase 01.1 evidence is in the [review frames](reviews/phase-01-1/README.md), [design sprint review](reviews/phase-01-design-excellence.md) and [engineering audit](reviews/phase-01-final-audit.md). See [development status](STATUS.md). Only phases 00–05 are the MVP. Later phases require explicit review. This document supersedes the older milestone ordering in docs/architecture.md.
 
 ## Phase 00 — Foundation validation
 
@@ -51,7 +51,7 @@ Owner-approved follow-up to the existing unpushed desktop implementation. Do not
 - [x] Refine Phase 01 against the original design reference and installed core skills. Verify the reusable multiline composer, local model capabilities, context pickers, simulated send/stop, trace and interactive inspector. Review native workspace, composer and compact screenshots after iteration.
 - [x] Verify the shared mock context picker, typed attachments, keyboard multi-selection and native review screenshots. Validate the opt-in GPUI hot-reload workflow and restart fallback.
 - [x] Complete the final Apple Silicon engineering and design audit, migrate inspector controls, verify native accessibility identities and keyboard flows, and compare both appearances and minimum size. Document development-only patch limits and restart evidence.
-- [ ] Obtain owner review of the refined shell before Phase 02.
+- [x] Owner accepted the shell checkpoint for progression to Phase 02.
 
 **Out of scope:** No real model, Kubernetes, terminal execution or final protocol commitment. If original design export is absent, do not invent exact brand assets.
 
@@ -65,7 +65,8 @@ Owner-approved follow-up to the existing unpushed desktop implementation. Do not
 - [x] Reusable conversation components: prompt, reply, Markdown and code rendering, collapsible tool calls with execution states and message actions.
 - [x] A development-only component gallery for the themed components, variants and interaction states.
 - [x] Reorganize the desktop into feature modules with a GPUI-free session store, keeping behaviour, visuals, keyboard interactions and hot reload. Record the architecture in docs/architecture.md and [ADR 0003](adr/0003-desktop-feature-modules.md).
-- [ ] Owner reviews the running native shell and records visual approval. Phase 02 requires separate authorization.
+- [x] Keep selected infrastructure references inline through editing, draft duplication and submission. Verified with native interaction tests and draft and sent-message frames.
+- [x] Owner accepted the Phase 01.1 checkpoint and authorized Phase 02 on 2026-11-30.
 
 ## Phase 02 — Agent harness
 

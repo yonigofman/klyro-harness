@@ -270,7 +270,7 @@ impl Session {
                     || prompt
                         .context
                         .iter()
-                        .any(|item| item.id == sample.resource_id)
+                        .any(|mention| mention.item.id == sample.resource_id)
             });
             if let (Some(sample), None) = (matches.next(), matches.next()) {
                 self.use_sample(sample);

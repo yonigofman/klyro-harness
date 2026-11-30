@@ -8,6 +8,8 @@ use gpui_kit::{App, KeyBinding};
 gpui_kit::actions!(
     klyro,
     [
+        PreviousAttachmentType,
+        NextAttachmentType,
         /// Move focus to the prompt editor of the active session.
         FocusComposer,
         /// Show or hide the evidence inspector.
@@ -89,7 +91,11 @@ pub const KEYMAP: &[(&str, &str)] = &[
 /// Binds the window's commands. The `Klyro` context is the workspace root, so
 /// a binding only fires while the workspace has focus.
 pub fn bind(cx: &mut App) {
+    // Match the focused search input at its own keymap depth while this picker is open.
+    let attachment_picker = Some("ContextPicker || (ContextPicker > Input)");
     cx.bind_keys([
+        KeyBinding::new("left", PreviousAttachmentType, attachment_picker),
+        KeyBinding::new("right", NextAttachmentType, attachment_picker),
         KeyBinding::new(PREVIOUS_SESSION_KEY, PreviousSession, Some("Klyro")),
         KeyBinding::new(NEXT_SESSION_KEY, NextSession, Some("Klyro")),
         KeyBinding::new(COMPOSER_KEY, FocusComposer, Some("Klyro")),

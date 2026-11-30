@@ -38,6 +38,4 @@ A phase is complete only when every applicable acceptance criterion has evidence
 
 ## Current handoff
 
-Phase 01.1 is awaiting the owner's visual review of session management and the application surfaces. Start at the [current checkpoint](STATUS.md#current-handoff--phase-011-application-surfaces-await-owner-review) for the exact interaction, test results and review frames.
-
-Implemented and to be preserved: GPUI Kit adoption, the Agent Composer, the context picker, the hot-reload workflow, session management with a GPUI-free session store, the command palette, the settings window, native menus, persistent preferences, the reusable conversation components and the development-only gallery. Read [docs/architecture.md](architecture.md) before adding a surface: the desktop is organized by capability, and a new feature has one obvious module. Phase 02 requires separate owner approval.
+The owner authorized Phase 02 on 2026-11-30. Start with the first checkpoint in [development status](STATUS.md) for the current branch, verification and exact next action. Preserve the reviewed desktop interactions. The [roadmap](ROADMAP.md) defines the agent harness acceptance criteria.

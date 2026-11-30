@@ -6,7 +6,7 @@ use crate::ui::{self, caption, technical};
 use gpui_kit::assets::IconName as Glyph;
 use gpui_kit::component::{
     ActiveTheme, Icon, Sizable, WindowExt,
-    bubble::{Bubble, BubbleContent},
+    bubble::{Bubble, BubbleContent, BubbleVariant},
     button::{Button, ButtonVariants},
     h_flex,
     label::Label,
@@ -30,33 +30,68 @@ pub struct ToolCall {
     pub millis: u32,
 }
 
-/// The prompt as the person submitted it, with the skills and references it
-/// carried.
+/// The prompt as the person submitted it. A reference keeps its place in the
+/// sentence that used it, as the writer put it there.
 pub fn prompt_bubble(prompt: &Prompt, cx: &App) -> impl IntoElement {
-    let mut content = v_flex()
-        .gap_1()
-        .min_w_0()
-        .child(Label::new(prompt.text.clone()));
+    let text = if prompt.context.is_empty() {
+        Label::new(prompt.text.clone()).into_any_element()
+    } else {
+        mentioned_text(prompt, cx).into_any_element()
+    };
+    let mut content = v_flex().gap_1().min_w_0().child(text);
     if !prompt.skills.is_empty() {
         content = content.child(technical(prompt.skills.join(" · "), cx));
     }
-    if !prompt.context.is_empty() {
-        content = content.child(technical(
-            prompt
-                .context
-                .iter()
-                .map(|reference| reference.name)
-                .collect::<Vec<_>>()
-                .join(" · "),
-            cx,
-        ));
-    }
     h_flex().w_full().justify_end().child(
         Bubble::new()
+            // A prompt is the person's own text, not the emphasized action in
+            // the column: it reads on a neutral surface, and the accent stays
+            // scarce.
+            .with_variant(BubbleVariant::Secondary)
             .alignment(MessageAlignment::End)
             .max_w(relative(0.84))
             .content(BubbleContent::new().child(content)),
     )
+}
+
+fn mentioned_text(prompt: &Prompt, cx: &App) -> impl IntoElement {
+    let text = StyledText::new(prompt.text.clone())
+        .with_highlights(prompt.context.iter().map(|mention| {
+            (
+                mention.range.clone(),
+                HighlightStyle {
+                    background_color: Some(cx.theme().secondary_active),
+                    font_weight: Some(FontWeight::MEDIUM),
+                    ..Default::default()
+                },
+            )
+        }))
+        .with_font_family_overrides(
+            prompt
+                .context
+                .iter()
+                .map(|mention| (mention.range.clone(), cx.theme().mono_font_family.clone())),
+        );
+    let mentions = prompt.context.clone();
+    let text = InteractiveText::new("prompt-text", text).tooltip(move |offset, window, cx| {
+        let item = mentions
+            .iter()
+            .find(|mention| mention.range.contains(&offset))?
+            .item;
+        Some(
+            Tooltip::new(format!(
+                "{} · {} / {}",
+                item.resource_type, item.source, item.namespace
+            ))
+            .build(window, cx),
+        )
+    });
+    div()
+        .id("submitted-text")
+        .role(Role::Label)
+        .aria_value(prompt.text.clone())
+        .line_height(rems(1.25))
+        .child(text)
 }
 
 /// The agent's name, mark and the settings the turn ran with.
