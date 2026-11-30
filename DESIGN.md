@@ -11,3 +11,7 @@ Provisional tokens from the design discussion; reconcile with the original desig
 - Avoid decorative gradients, generic AI sparkles, nested cards and gratuitous pills.
 - Generated and static interfaces share semantic tokens and component primitives. Do not let models choose arbitrary styling.
 - Light theme and contrast validation remain to be implemented.
+
+## Component implementation
+
+Use GPUI Kit's styled components as the default and map Klyro semantic tokens into its theme system. Keep Klyro's existing visual identity, not the library demo appearance. Reuse the same themed component foundation for static and generative UI. Prefer composition and theme customization over reimplementing standard widget behavior.

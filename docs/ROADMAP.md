@@ -1,6 +1,6 @@
 # Klyro implementation roadmap
 
-Status: planned; phase 00 is next. Only phases 00–05 are the MVP. Later phases require explicit review. This document supersedes the older milestone ordering in docs/architecture.md.
+Status: owner reports Phase 01 near completion locally; remote implementation and check results remain unverified. Phase 01 GPUI Kit adoption is the current completion gate. See docs/STATUS.md. Only phases 00–05 are the MVP. Later phases require explicit review. This document supersedes the older milestone ordering in docs/architecture.md.
 
 ## Phase 00 — Foundation validation
 
@@ -25,8 +25,8 @@ Status: planned; phase 00 is next. Only phases 00–05 are the MVP. Later phases
 **Goal:** Build a convincing offline native Klyro application.
 
 ### Deliverables
-- [ ] Inspect current GPUI and gpui-component upstream examples; choose compatible pinned revisions and record rationale in ADR.
-- [ ] Add desktop and shared UI/theme modules; preserve core workspace portability and document platform build dependencies.
+- [ ] Inspect current GPUI Kit (Longbridge gpui-kit) and GPUI upstream APIs; select compatible pinned revisions and document the dependency decision. gpui-component is the required default, not merely an option.
+- [ ] Add desktop and shared klyro-ui/theme modules (or equivalent existing shared module); map Klyro tokens to GPUI Kit's actual theme APIs, preserve core workspace portability and document platform build dependencies.
 - [ ] Implement compact workspace shell: session sidebar, conversation area, context/connection indicator, composer, resizable optional surface panel; keyboard focus and shortcuts.
 - [ ] Use DESIGN.md provisional tokens. Include synthetic session/event fixtures, loading/empty/error states and native screenshots when available.
 
@@ -35,6 +35,18 @@ Status: planned; phase 00 is next. Only phases 00–05 are the MVP. Later phases
 - [ ] Headless core tests remain independent of GUI system dependencies
 - [ ] Keyboard navigation and resizing verified; mock data clearly labeled
 - [ ] Static components share semantic tokens; no webview or arbitrary model styling
+
+### Phase 01 completion gate — GPUI Kit adoption
+
+Owner-approved follow-up to the existing unpushed desktop implementation. Do not restart the shell from scratch.
+
+- [ ] Reconcile local work and latest main documentation; inspect existing Cargo manifests, lockfile, theme and views. Inventory custom standard controls and existing working behavior.
+- [ ] Read the pinned GPUI Kit coding/design skills and current upstream component examples. Choose compatible GPUI/GPUI Kit dependencies and record exact resolved revisions and platform constraints.
+- [ ] Initialize the component library using its actual APIs and map existing Klyro semantic tokens to its theme; centralize wrappers and theme in the shared UI layer.
+- [ ] Replace hand-built standard widgets incrementally with actual gpui-component controls where equivalents exist (composer inputs, buttons, menus/dropdowns, dialogs, lists/tables, scroll areas, resizable panels as applicable). Preserve layout, session behavior, keyboard focus, shortcuts, accessibility and loading/error/empty states.
+- [ ] Keep custom domain-specific views and raw GPUI only where justified; document exceptions and why gpui-component or gpui-base cannot meet the requirement.
+- [ ] Verify formatting, lint, headless tests and desktop build/launch; compare before/after native screenshots where possible and test resizing, focus, input, menus and scrolling. Record exact blockers if GUI checks cannot run.
+- [ ] Confirm actual library usage in source, not just a Cargo dependency or theme declaration. Update STATUS.md with migrated components, remaining exceptions and evidence. Obtain review before Phase 02.
 
 **Out of scope:** No real model, Kubernetes, terminal execution or final protocol commitment. If original design export is absent, do not invent exact brand assets.
 
@@ -64,7 +76,7 @@ Status: planned; phase 00 is next. Only phases 00–05 are the MVP. Later phases
 - [ ] Compare current A2UI, OpenUI, json-render and OpenGenerativeUI source/specs: incremental updates, state, actions, native portability, licensing and complexity. Record ADR with spike evidence.
 - [ ] Retain internal renderer-neutral typed model; implement chosen adapter only after decision. Support text, metric, table, column and safe selection/action intents.
 - [ ] Enforce aggregate byte/node/depth limits, schema validation, stable IDs and trusted action routing; reject invalid updates without losing last valid state.
-- [ ] Implement native component rendering with shared theme and fixture-driven examples; add source handles for future live data, not invented metrics.
+- [ ] Implement native component rendering through the same klyro-ui and GPUI Kit primitives/theme used by static views, with fixture-driven examples; add source handles for future live data, not invented metrics. Avoid a parallel widget library.
 
 ### Acceptance criteria
 - [ ] Malformed, oversized and unknown component payloads rejected

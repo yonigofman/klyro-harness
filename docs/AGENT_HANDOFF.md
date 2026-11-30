@@ -8,7 +8,7 @@ This workflow is independent of model, vendor, IDE and coding agent. Use Codex, 
 
 ## Working agreement
 
-1. Work on one phase at a time. Start at phase 00. Plan the phase before editing; describe relevant files, expected tests and risks.
+1. Work on one phase at a time. Start at the active approved phase in docs/STATUS.md. Plan the phase before editing; describe relevant files, expected tests and risks.
 2. Prefer small, reviewable changes. Do not rewrite the scaffold merely to introduce a preferred architecture.
 3. Use existing custom skills when relevant. Review pinned upstream skill files before installation or use; no automatic third-party script execution. Do not assume internet access.
 4. Verify upstream APIs against pinned source, especially GPUI. Record material architectural choices as ADRs; distinguish proposal from accepted decision.
@@ -35,3 +35,7 @@ Read AGENTS.md, docs/AGENT_HANDOFF.md, docs/STATUS.md and docs/ROADMAP.md. Inspe
 ## Definition of done
 
 A phase is complete only when every applicable acceptance criterion has evidence, remaining blockers are recorded, tests pass or limitations are explicitly accepted, and the next phase has not been silently started.
+
+## Current owner-approved correction (2026-11-30)
+
+Phase 01 is reportedly near completion locally but lacks GPUI Kit. The next task is the Phase 01 GPUI Kit adoption gate, not a restart or Phase 02. Fetch the latest main and inspect divergence from the existing local branch/worktree. Preserve uncommitted work and local test evidence; merge/rebase only when explicitly authorized, resolving documentation conflicts by combining the new requirement with actual local progress. Do not force-push, reset hard, or overwrite local status blindly. Reuse the existing shell and migrate standard widgets to GPUI Kit incrementally. Record tests and exceptions, then stop for review.
