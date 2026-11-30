@@ -1,6 +1,12 @@
 # Development status
 
-## Current checkpoint — Phase 02 ready for owner review
+## Current checkpoint — Phase 03 authorized
+
+The owner approved advancing from Phase 02 at `923629f`. Work continues on `codex/phase-03-generative-ui`. The existing headless component model has four node types and per-field checks. It needs a bounded wire decoder, ordered updates and a native renderer. The first slice will let an engineer select a replica in an offline investigation reply and inspect its recorded evidence.
+
+**Exact next action:** Compare the four upstream protocols, record the adapter decision, then test malformed input, budget exhaustion, update ordering and trusted row selection before rendering the fixture in the desktop.
+
+## Previous checkpoint — Phase 02 ready for owner review
 
 2026-11-30 · `codex/phase-02-agent-harness` · Apple Silicon macOS, Rust 1.100.1. The branch starts at the published Phase 01.1 checkpoint `292faa5`. The CLI and desktop run the same bounded read-only agent. The desktop streams fixture answers, displays the actual run activity and cancels a pending run on Stop. Session metadata survives restart. A free-form title, conversation or draft stays in memory. [Native activity frame](reviews/phase-02-run-activity.png) · [Provider and persistence decision](adr/0004-bounded-runs-and-local-provider.md)
 

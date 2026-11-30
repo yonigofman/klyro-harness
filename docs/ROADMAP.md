@@ -1,6 +1,6 @@
 # Klyro implementation roadmap
 
-Phase 02 is ready for owner review on `codex/phase-02-agent-harness`. Phase 01.1 evidence is in the [review frames](reviews/phase-01-1/README.md), [design sprint review](reviews/phase-01-design-excellence.md) and [engineering audit](reviews/phase-01-final-audit.md). See [development status](STATUS.md). Only phases 00–05 are the MVP. Later phases require explicit review. This document supersedes the older milestone ordering in docs/architecture.md.
+The owner approved Phase 02 and authorized Phase 03 on `codex/phase-03-generative-ui`. Phase 01.1 evidence is in the [review frames](reviews/phase-01-1/README.md), [design sprint review](reviews/phase-01-design-excellence.md) and [engineering audit](reviews/phase-01-final-audit.md). See [development status](STATUS.md). Only phases 00–05 are the MVP. Later phases require explicit review. This document supersedes the older milestone ordering in docs/architecture.md.
 
 ## Phase 00 — Foundation validation
 
