@@ -1,6 +1,138 @@
 # Development status
 
-## Current checkpoint — Phase 03 ready for owner review
+## Current checkpoint — Untagged Deployment count verified
+
+The connected ChatGPT composer now offers a Deployment count even with an empty attachment list. After confirmation, the function reads only metadata in the approved namespace and returns an exact count or an explicit lower bound. The native test sends the reported question without a tag, rejects a namespace override, displays the count as evidence and excludes that turn from later prompt history. The Docker Desktop smoke ran the real adapter against the owner-selected local namespace and returned a complete count. The installed Codex CLI accepted the no-attachment function registration.
+
+Workspace and desktop suites passed with 63 automated tests. The separate live metadata smoke and installed-Codex registration check passed. Formatting, warning-denying Clippy and desktop release build passed. The end-to-end model response was tested with the local protocol peer.
+
+**Exact next action:** Retry the count in the updated app and confirm the namespace read to verify it with the signed-in ChatGPT account. Phase 05 remains local for owner review.
+
+## Previous checkpoint — Namespace tool calling under verification
+
+An owner screenshot showed a connected namespace and a Deployment-count question without an attachment. The earlier registration path required at least one tag, leaving the provider without a Kubernetes inventory function. A confirmed connected turn now exposes a no-argument Deployment count. The API reads metadata pages from the approved namespace. The count is marked partial when the page budget is reached. A Kubernetes test verified continuation escaping and the partial-count marker.
+
+**Exact next action:** Verify the untagged native turn, run the local Docker Desktop smoke in the owner's selected namespace, then rerun the workspace checks.
+
+## Previous checkpoint — Phase 05 ready for owner review
+
+Phase 04 is published on `codex/phase-04-kubernetes` at `4dc59a3e3e81e77964d2f6e9693c84329daa3fa4`, verified against GitHub. Phase 05 is local in the working tree.
+
+A confirmed ChatGPT send exposes read tools for the numbered Kubernetes attachments in that turn. The runtime verifies scope and identity and sends a bounded projection of the observation. The native transcript displays the source, time and compact rollout evidence separately from the model assessment. The deployment table supports a name and rollout-status filter. New sessions can connect automatically once the current default has been explicitly remembered. A different namespace or endpoint requires review. [Design and protocol decision](adr/0009-scoped-investigation-tools.md)
+
+| Verification | Outcome |
+| --- | --- |
+| `cargo test --workspace --locked --offline` | 26 passed. Kubernetes tests covered attached object identity, scoped GETs, bounded logs, watch cancellation, and default-context fingerprints. The separate installed-binary tests are opt-in. |
+| `cargo test --manifest-path desktop/Cargo.toml --locked --offline` | 36 passed. The native investigation exercised confirmation, refusal of unauthorized targets, the permitted rollout read, safe tool output, expanding the evidence and excluding the previous live turn from replay. |
+| `cargo test -p klyro-codex --locked --offline installed_binary_accepts_scoped_tool_registration -- --ignored --nocapture` | Passed with Codex CLI 0.171.0 and a temporary thread. The check made no inference request. |
+| Formatting, workspace and capture-enabled desktop Clippy, release builds, `git diff --check` | Passed. The headless dependency graph contains no GPUI. |
+| `cargo run --manifest-path desktop/Cargo.toml --features capture --locked --offline -- --capture <temporary-directory>` | Reviewed two native frames with recorded data. The collapsed state keeps the response visible. The expanded capture shows ownership, readiness and the HTTP 503 event. [Conversation](reviews/phase-05/investigation-recorded.png) · [Evidence detail](reviews/phase-05/investigation-expanded.png) |
+
+**Exact next action:** Review the recorded workflow or run the optional disposable-cluster walkthrough. Confirm the remembered default in a new session and compare an attached Deployment's diagnosis with its timestamped tool evidence. Real cluster and authenticated inference verification remains optional. Phase 06 awaits owner approval. [Review steps](reviews/phase-05/README.md)
+
+## Previous checkpoint — Scoped Kubernetes tool calls verified end to end
+
+The installed Codex CLI accepted the function registration on a temporary thread without running a model turn. A native test used the mock Codex peer and a mock Kubernetes API to deny an out-of-range resource and an unknown tool, read the selected Deployment, and compare the answer's observation with the retained native report. The approved-default fingerprint rejects a changed endpoint or namespace before API I/O.
+
+**Exact next action:** Review the updated captures and final workspace checks, then stop for Phase 05 owner review.
+
+## Previous checkpoint — Phase 04 published and Phase 05 tool path under verification
+
+Phase 04 was pushed to `origin/codex/phase-04-kubernetes` at `4dc59a3`. The isolated checkout passed 24 workspace and 34 desktop tests. The checkout used for Phase 05 remains local. The owner approved scoped Kubernetes tool calls and automatic default-context connections in new sessions.
+
+**Exact next action:** Verify read calls and returned evidence end to end using a protocol peer and a mock Kubernetes API, including invalid targets, cancellation and changes to the approved default.
+
+## Previous checkpoint — Live Kubernetes picker and current-context default verified
+
+The preview action sits in the evidence header and clears the connection form at 800 × 480. **Use current context** uses the machine's Kubernetes config and preselects its current context and namespace. The operator confirms a read-only connection. The same session's composer then shows Deployment and Pod names in the chosen namespace. Refresh replaces the available identities and disconnect removes the live rows. The ChatGPT composer asks before sharing the selected kinds, names and namespaces. Approved live-tag exchanges are omitted from automatic history replay. [Compact capture](reviews/phase-05/kubernetes-setup-compact.png) · [Scoped references](adr/0008-scoped-context-picker.md)
+
+| Verification | Outcome |
+| --- | --- |
+| `cargo test --workspace --locked --offline` | 25 passed. The Kubernetes tests covered merge precedence and scoped resource identity projection. One opt-in Codex CLI test was skipped. |
+| `cargo test --manifest-path desktop/Cargo.toml --locked --offline` | 35 passed. Native tests covered the compact preview layout, current-context preselection and ChatGPT confirmation, cancellation and bounded metadata through a local protocol peer. An existing sidebar test now uses fixed local dates and passes after midnight. |
+| Workspace and capture-enabled desktop Clippy with warnings denied, both formatting checks and `git diff --check` | Passed. |
+| Local kubeconfig structure | The configured current context uses an HTTPS API root and embedded authentication. Verified structure only. No real cluster was contacted. |
+
+**Exact next action:** After review of this slice, bind bounded typed Kubernetes observations to agent turns and reuse the native rollout views for an evidence-backed diagnosis. The working tree contains the uncommitted ChatGPT, Phase 04 and Phase 05 changes.
+
+## Previous checkpoint — Phase 05 approved, preview button fixed
+
+The owner approved starting with the live Kubernetes context picker and requested the current machine kubeconfig as the default. The Phase 04 preview action moved into the header, clear of the connection form. A native test at 800 × 480 verified the controls do not overlap and the preview opens.
+
+**Exact next action:** Verify that the current context and namespace are preselected and that the picker shows scoped live references, keeps them in the session and confirms sharing with the provider.
+
+## Previous checkpoint — Phase 04 ready for owner review
+
+Read-only Kubernetes evidence is scoped to an explicitly selected kubeconfig context and namespace. Select a Deployment for rollout counts, controller ownership, pod state and events. Pod logs require separate selection of a pod and container. The watch uses the observed resource version and may be stopped or disconnected. TopologyMap, DeploymentHealth, PodGrid and ResourceCard share the same validated native renderer for real data and the recorded preview. Live Kubernetes evidence stays local in Phase 04.
+
+| Verification | Outcome |
+| --- | --- |
+| `cargo fmt --all -- --check` and `cargo fmt --manifest-path desktop/Cargo.toml --all -- --check` | Both passed, as did `git diff --check`. |
+| `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` and `cargo clippy --manifest-path desktop/Cargo.toml --all-targets --features capture --locked --offline -- -D warnings` | Both passed. |
+| `cargo test --workspace --locked --offline` | 24 passed, including five Kubernetes tests and validation of the four catalog entries. One separate Codex CLI compatibility test was skipped in this run. |
+| `cargo test --manifest-path desktop/Cargo.toml --locked --offline` | 33 passed, including pod selection, session isolation and return to the composer. |
+| `cargo build --workspace --release --locked --offline` and `cargo build --manifest-path desktop/Cargo.toml --release --locked --offline` | Both passed. |
+| `cargo tree --workspace --locked --offline --prefix none` and `cargo run -p klyro-cli --locked --offline` | No desktop dependencies in the headless graph. The CLI completed its synthetic investigation. |
+| `cargo run --manifest-path desktop/Cargo.toml --features capture --locked --offline -- --capture <temporary-directory>` | Reviewed both native 2240 × 1442 images. [Dark](reviews/phase-04/rollout-dark.png) · [Light](reviews/phase-04/rollout-light.png) |
+
+**Scope.** The adapter was exercised against a mock API. A disposable cluster and minimum namespace RBAC are documented for an optional smoke test. The current build uses built-in catalog layouts. Agent-driven selection and live evidence attachments belong to the unified MVP phase. Phase 04 and the earlier ChatGPT integration are local and uncommitted. [Implementation decision](adr/0007-scoped-kubernetes-evidence.md)
+
+**Exact next action:** Open a session, choose **Kubernetes evidence** and **Preview recorded rollout**, then select `checkout-api-9db2` in the map or PodGrid. Optionally use the disposable-cluster steps before deciding whether to approve Phase 05. [Phase 04 review](reviews/phase-04/README.md)
+
+## Previous checkpoint — Native Kubernetes evidence interaction verified
+
+The native test opened the recorded rollout, selected a pod from the ownership map, switched sessions and verified the selection stayed in the original session. The first native capture put the pod grid below the composer. The evidence view now has its own scroll area, keeps the draft in the session and shows the four views together in both themes. The headless dependency graph contains no desktop dependencies.
+
+**Exact next action:** Review the final captures, record the full test and build outcomes, and stop for owner review.
+
+## Previous checkpoint — Scoped client verified against a mock API
+
+Four headless tests passed against an in-process Kubernetes API. The client issues GET requests for the selected scope, resolves Deployment → ReplicaSet → Pod relationships using owner UIDs, bounds and filters event and log text, distinguishes permission and missing-resource errors, and supports cancelling a watch. The desktop panel and four catalog bindings are implemented. No live cluster was contacted.
+
+**Exact next action:** Verify pod selection and session isolation in the native window, capture both themes, and run the workspace and desktop regression suites.
+
+## Previous checkpoint — Phase 04 authorized
+
+The owner approved read-only Kubernetes and requested four native components after the read path. The attached Klyro design export defines a branching topology map, segmented rollout health, compact pod cells and a workload summary card. The Phase 03 and ChatGPT changes are preserved on the current branch.
+
+**Exact next action:** Pin and verify the isolated Kubernetes client. Implement explicit kubeconfig context and namespace selection and test GET-only reads with a local mock API before wiring the four components.
+
+## Previous checkpoint — ChatGPT composer and sample context ready for owner review
+
+On `codex/phase-03-generative-ui`, the signed-in composer uses the account's model catalog and reasoning choices. The paperclip and inline `@` picker now work for ChatGPT. Only explicitly selected sample records contribute observations to a new request. The provider never opens a local file or cluster. A turn replays up to six recent successful ChatGPT exchanges from its own session and starts a temporary Codex thread. Replies stream as Markdown. The Phase 03 interactive result renderer remains available in Offline demo.
+
+| Check | Result |
+| --- | --- |
+| `cargo test --workspace --locked --offline` | 18 passed. One opt-in installed-binary check was run separately. |
+| `cargo test --manifest-path desktop/Cargo.toml --locked --offline` | 32 passed. The native composer test checked the signed-out send guard, draft retention, browser handoff, search across two catalog pages, a non-default model and effort on the wire, streaming, follow-up history, attaching only checkout-api and logout against a local protocol peer. |
+| `cargo test -p klyro-codex --locked --offline installed_binary_supports_isolated_browser_login -- --ignored --nocapture` | Installed Codex CLI 0.171.0 returned an official sign-in URL using an isolated profile. |
+| Formatting, warning-denying Clippy and release builds | Workspace and desktop passed. Desktop Clippy included all targets and the capture feature. The headless dependency tree contains no GPUI. |
+| `cargo check --manifest-path desktop/Cargo.toml --features hot-reload --locked --offline` | Passed. Owner manages the watcher. |
+| `cargo run --manifest-path desktop/Cargo.toml --features capture --locked --offline -- --capture <temporary-directory>` | Reviewed a 2240 × 1442 native frame. The inline deployment tag, Context trigger, sign-in action, disabled Send and temporary-chat label are visible. [Captured composer](reviews/chatgpt-context.png) |
+
+The provider changes, new headless crate, screenshot and docs are local and uncommitted. No live subscription inference or real infrastructure access was performed. Phase 04 awaits approval.
+
+**Exact next action:** In the normal desktop launch, choose **Sign in with ChatGPT**, complete the browser sign-in, pick an available model, select **checkout-api** using `@`, and ask why the sample rollout is waiting. This verifies account-specific catalog access and one real streamed answer. [Adapter decision](adr/0006-chatgpt-subscription.md)
+
+## Previous checkpoint — Temporary chats and account model selection
+
+The native sign-in and streaming test passed against a local protocol peer. The shared account catalog supplies both the composer and Settings with discovered model names and supported reasoning choices. The owner chose temporary Codex threads. Klyro replays recent successful exchanges from the same open session. The previous composer hid attachments on the ChatGPT path.
+
+**Exact next action:** Verify a selected sample and a non-default model and effort through the native composer, then capture the signed-out view and run the full checks.
+
+## Previous checkpoint — ChatGPT transport and browser sign-in verified
+
+The opt-in headless adapter now starts the official Codex app server over private stdio. Four offline tests passed for sign-in, logout, response streaming, isolation, limits, unexpected tool requests and Stop. An explicit compatibility test with the installed CLI 0.171.0 returned an official browser sign-in URL from a fresh profile. No account credential or model input was supplied in that check. The desktop composer and both provider paths compile.
+
+**Exact next action:** Verify selection, browser handoff and replies through the native composer, capture the sign-in view, and run the full regression and release checks.
+
+## Previous checkpoint — ChatGPT subscription integration authorized
+
+The owner requested a separate desktop provider slice at the published Phase 03 checkpoint `826bf7c`. Codex CLI 0.171.0 is installed. Its generated app-server schema supports browser sign-in, ephemeral threads, isolated environments and streamed turn notifications. The implementation will add an opt-in ChatGPT choice to the existing model picker, isolate the local Codex process from workspaces, and verify sign-in and streaming with offline protocol and native interaction tests. Phase 04 remains pending.
+
+**Exact next action:** Implement the headless stdio adapter and wire connection state into the session composer, then verify cancellation, limits, offline fallback and the installed binary handshake.
+
+## Previous checkpoint — Phase 03 ready for owner review
 
 2026-11-30 · `codex/phase-03-generative-ui` · Apple Silicon macOS. A fixture investigation now streams a readiness count and a selectable replica table into the conversation. The count, row states and inspector share the turn’s recorded snapshot. Selecting `checkout-api-9db2` shows its namespace, readiness and HTTP 503 event. The protocol comparison, decision and trust boundaries are recorded in [ADR 0005](adr/0005-native-result-surfaces.md).
 

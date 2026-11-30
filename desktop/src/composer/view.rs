@@ -1,6 +1,7 @@
 //! How the composer draws itself: the editor, its attachments and the two rows
 //! of local settings and actions.
 use super::{AgentComposer, ComposerEvent};
+use crate::providers::ConnectionState as State;
 use gpui_kit::assets::IconName as Glyph;
 use gpui_kit::component::{
     ActiveTheme, Disableable, Icon, Selectable, Sizable,
@@ -15,11 +16,19 @@ use gpui_kit::{prelude::*, *};
 impl Render for AgentComposer {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let focused = self.editor.focus_handle(cx).is_focused(window);
+        let live = !self.provider.is_demo();
         let used = self.history_units
             + self.editor.read(cx).value().len().div_ceil(4)
             + self.context.read(cx).selected().len() * 128;
-        let percent = (100 * used).div_ceil(self.model.capacity).min(100);
-        let can_send = !self.editor.read(cx).value().trim().is_empty();
+        let percent = (100 * used)
+            .div_ceil(
+                self.model
+                    .as_ref()
+                    .and_then(|m| m.info.context_window)
+                    .unwrap_or(1),
+            )
+            .min(100);
+        let can_send = self.can_send(cx) && !self.editor.read(cx).value().trim().is_empty();
         let mut box_view = v_flex()
             .id("agent-composer")
             .gap_1()
@@ -96,7 +105,7 @@ impl Render for AgentComposer {
         );
         // References are written into the prompt as atomic `@name` tokens, so
         // there is no second place to keep them.
-        for &name in &self.skills {
+        for &name in self.skills.iter().filter(|_| !live) {
             attachments = attachments.child(
                 Button::new(name)
                     .xsmall()
@@ -109,7 +118,50 @@ impl Render for AgentComposer {
                     })),
             );
         }
-        box_view = box_view.child(attachments);
+        if live {
+            let state = self.account.read(cx).state;
+            let (action, detail) = match state {
+                State::Unknown | State::Checking => ("Checking account…", ""),
+                State::SignedOut => ("Sign in with ChatGPT", "Use your Codex allowance"),
+                State::Connecting => ("Cancel sign-in", "Continue in your browser"),
+                State::Connected => ("Sign out", "Sends chat and approved tool results to OpenAI"),
+                State::Error(reason) => ("Retry sign-in", reason),
+            };
+            box_view = box_view.child(
+                h_flex()
+                    .debug_selector(move || {
+                        match state {
+                            State::Connected => "chatgpt-connected",
+                            State::SignedOut => "chatgpt-signed-out",
+                            _ => "chatgpt-connecting",
+                        }
+                        .into()
+                    })
+                    .gap_2()
+                    .items_center()
+                    .flex_wrap()
+                    .child(attachments)
+                    .child(
+                        Button::new("chatgpt-account")
+                            .small()
+                            .ghost()
+                            .label(action)
+                            .debug_selector(|| "chatgpt-account".into())
+                            .disabled(
+                                self.running || self.account.read(cx).state == State::Checking,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.account.update(cx, |account, cx| account.activate(cx))
+                            })),
+                    )
+                    .child(crate::ui::caption(detail, cx)),
+            );
+        } else {
+            box_view = box_view.child(attachments);
+        }
+        if let Some(message) = self.live_context_blocker(cx) {
+            box_view = box_view.child(crate::ui::caption(message, cx));
+        }
         let submit = Button::new("send-stop")
             .small()
             .primary()
@@ -119,12 +171,12 @@ impl Render for AgentComposer {
                 Glyph::ArrowUp
             })
             .accessibility_label(if self.running {
-                "Stop simulation"
+                "Stop response"
             } else {
                 "Send prompt"
             })
             .tooltip(if self.running {
-                "Stop simulation"
+                "Stop response"
             } else {
                 "Send · Enter  /  New line · Shift Enter"
             })
@@ -139,14 +191,30 @@ impl Render for AgentComposer {
         box_view = box_view
             .child(
                 Textarea::new(&self.editor)
-                    .token(|span, _, _| {
-                        let chip = InputToken::new(span);
-                        let item = crate::fixtures::FIXTURES
-                            .iter()
-                            .find(|item| item.id == span.token().id().as_ref());
-                        chip.when_some(item, |chip, item| {
-                            chip.icon(crate::context_picker::glyph(item.kind))
-                        })
+                    .token({
+                        let composer = cx.weak_entity();
+                        move |span, _, cx| {
+                            let chip = InputToken::new(span);
+                            let id = span.token().id().as_ref();
+                            let kind = composer
+                                .upgrade()
+                                .and_then(|composer| {
+                                    composer
+                                        .read(cx)
+                                        .known_references
+                                        .get(id)
+                                        .map(|item| item.kind)
+                                })
+                                .or_else(|| {
+                                    crate::fixtures::FIXTURES
+                                        .iter()
+                                        .find(|item| item.id == id)
+                                        .map(|item| item.kind)
+                                });
+                            chip.when_some(kind, |chip, kind| {
+                                chip.icon(crate::context_picker::glyph(kind))
+                            })
+                        }
                     })
                     .appearance(false)
                     .aria_label("Agent prompt")
@@ -156,36 +224,35 @@ impl Render for AgentComposer {
                 h_flex()
                     .justify_between()
                     .gap_1()
-                    .child(
-                        h_flex()
-                            .flex_1()
-                            .min_w_0()
-                            .items_center()
-                            .gap_1()
-                            .child(
-                                Button::new("choose-skill")
-                                    .small()
-                                    .ghost()
-                                    .icon(Glyph::Slash)
-                                    .selected(self.skill_menu)
-                                    .tooltip("Skills & commands")
-                                    .on_click(cx.listener(|this, _, w, cx| {
-                                        this.skill_menu = !this.skill_menu;
-                                        this.highlighted = 0;
-                                        this.focus(w, cx);
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(
-                                div().debug_selector(|| "mode-picker".into()).child(
-                                    Select::new(&self.mode)
-                                        .accessibility_label("Agent mode")
+                    .child(h_flex().flex_1().min_w_0().items_center().gap_1().when(
+                        !live,
+                        |controls| {
+                            controls
+                                .child(
+                                    Button::new("choose-skill")
                                         .small()
-                                        .w(px(104.))
-                                        .menu_width(px(150.)),
-                                ),
-                            ),
-                    )
+                                        .ghost()
+                                        .icon(Glyph::Slash)
+                                        .selected(self.skill_menu)
+                                        .tooltip("Skills & commands")
+                                        .on_click(cx.listener(|this, _, w, cx| {
+                                            this.skill_menu = !this.skill_menu;
+                                            this.highlighted = 0;
+                                            this.focus(w, cx);
+                                            cx.notify();
+                                        })),
+                                )
+                                .child(
+                                    div().debug_selector(|| "mode-picker".into()).child(
+                                        Select::new(&self.mode)
+                                            .accessibility_label("Agent mode")
+                                            .small()
+                                            .w(px(104.))
+                                            .menu_width(px(150.)),
+                                    ),
+                                )
+                        },
+                    ))
                     .child(submit),
             );
         box_view.child(
@@ -201,41 +268,67 @@ impl Render for AgentComposer {
                     h_flex()
                         .gap_1()
                         .child(
-                            div().debug_selector(|| "model-picker".into()).child(
-                                Select::new(&self.models)
-                                    .accessibility_label("Model and provider")
-                                    .icon(Glyph::Cpu)
+                            div().debug_selector(|| "provider-picker".into()).child(
+                                Select::new(&self.providers)
                                     .small()
-                                    .w(px(150.))
-                                    .search_placeholder("Find a mock model or provider…")
-                                    .menu_width(px(260.)),
+                                    .w(px(110.))
+                                    .menu_width(px(160.))
+                                    .accessibility_label("Provider")
+                                    .disabled(self.running),
                             ),
                         )
-                        .child(
-                            div().debug_selector(|| "effort-picker".into()).child(
-                                Select::new(&self.effort)
-                                    .accessibility_label("Reasoning effort")
-                                    .icon(Glyph::Gauge)
-                                    .small()
-                                    .w(px(84.))
-                                    .menu_width(px(124.))
-                                    .placeholder("Fixed")
-                                    .disabled(self.model.efforts.is_empty()),
-                            ),
-                        ),
+                        .when(self.model.is_some(), |row| {
+                            row.child(
+                                div().debug_selector(|| "model-picker".into()).child(
+                                    Select::new(&self.models)
+                                        .accessibility_label("Model")
+                                        .icon(Glyph::Cpu)
+                                        .small()
+                                        .w(px(140.))
+                                        .disabled(self.running)
+                                        .search_placeholder("Find a model…")
+                                        .menu_width(px(245.)),
+                                ),
+                            )
+                        })
+                        .when(self.model.is_some(), |row| {
+                            row.child(
+                                div().debug_selector(|| "effort-picker".into()).child(
+                                    Select::new(&self.effort)
+                                        .accessibility_label("Reasoning effort")
+                                        .icon(Glyph::Gauge)
+                                        .small()
+                                        .w(px(84.))
+                                        .menu_width(px(124.))
+                                        .placeholder("Fixed")
+                                        .disabled(
+                                            self.running
+                                                || self
+                                                    .model
+                                                    .as_ref()
+                                                    .is_none_or(|m| m.info.efforts.is_empty()),
+                                        ),
+                                ),
+                            )
+                        }),
                 )
-                .child(
-                    h_flex()
-                        .gap_1()
-                        .text_color(cx.theme().muted_foreground)
-                        .id("context-budget")
-                        .role(Role::Label)
-                        .aria_value(format!("Read-only, about {percent}% mock context"))
-                        .text_size(px(crate::ui::STATUS_SIZE))
-                        .child(Icon::new(Glyph::LockKeyhole).xsmall())
-                        .child("Read-only")
-                        .child(format!(" · ~{percent}% mock context")),
-                ),
+                .when(live, |row| {
+                    row.child(crate::ui::caption("Temporary chat", cx))
+                })
+                .when(!live, |row| {
+                    row.child(
+                        h_flex()
+                            .gap_1()
+                            .text_color(cx.theme().muted_foreground)
+                            .id("context-budget")
+                            .role(Role::Label)
+                            .aria_value(format!("Read-only, about {percent}% mock context"))
+                            .text_size(px(crate::ui::STATUS_SIZE))
+                            .child(Icon::new(Glyph::LockKeyhole).xsmall())
+                            .child("Read-only")
+                            .child(format!(" · ~{percent}% mock context")),
+                    )
+                }),
         )
     }
 }

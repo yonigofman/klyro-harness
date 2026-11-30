@@ -117,6 +117,9 @@ fn navigate_compose_and_resize(cx: &mut TestAppContext) {
                     activity: vec![],
                     evidence: None,
                     surface: None,
+                    reports: Vec::new(),
+                    selected_live_pod: None,
+                    expanded_report: None,
                     activity_expanded: false,
                     state: crate::sessions::RunState::Complete,
                 }));

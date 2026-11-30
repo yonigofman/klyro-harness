@@ -10,14 +10,14 @@ impl Draft {
         self.context
             .iter()
             .try_fold(InputContent::new(self.text.clone()), |content, mention| {
-                content.with_token(mention.range.clone(), token(mention.item))
+                content.with_token(mention.range.clone(), token(&mention.item))
             })
             .unwrap_or_else(|_| InputContent::new(self.text.clone()))
     }
 }
 
-fn token(item: ContextRef) -> InlineToken {
-    InlineToken::new(item.id, format!("@{}", item.name))
+fn token(item: &ContextRef) -> InlineToken {
+    InlineToken::new(item.id.to_string(), format!("@{}", item.name))
 }
 
 impl AgentComposer {
@@ -27,9 +27,12 @@ impl AgentComposer {
             .tokens()
             .iter()
             .filter_map(|span| {
-                let item = *FIXTURES
-                    .iter()
-                    .find(|r| r.id == span.token().id().as_ref())?;
+                let id = span.token().id().as_ref();
+                let item = self
+                    .known_references
+                    .get(id)
+                    .or_else(|| FIXTURES.iter().find(|r| r.id == id))?
+                    .clone();
                 Some(ContextMention {
                     range: span.range(),
                     item,
@@ -56,6 +59,10 @@ impl AgentComposer {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if item.live.is_some() {
+            self.known_references
+                .insert(item.id.to_string(), item.clone());
+        }
         self.editor.update(cx, |input, cx| {
             let text = input.value();
             if !mention
@@ -94,7 +101,7 @@ impl AgentComposer {
             let before = text[..range.start].chars().next_back();
             let after = text[range.end..].chars().next();
             let start = range.start;
-            let label = token(item);
+            let label = token(&item);
             let end = start + label.text().len();
             if input
                 .replace_range_with_token(range, label, window, cx)

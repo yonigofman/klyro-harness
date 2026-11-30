@@ -120,6 +120,9 @@ impl ResultView<'_> {
                 .gap_2()
                 .children(children.iter().map(|id| self.render(id, cx)))
                 .into_any_element(),
+            Component::Infrastructure(_) => {
+                caption("This view requires deployment evidence.", cx).into_any_element()
+            }
             Component::Table {
                 source: TableSource::Replicas,
                 select: Selection::InspectReplica,

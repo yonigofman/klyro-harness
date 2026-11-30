@@ -13,8 +13,7 @@
 //! | [`ui`] | design tokens, theme mapping, brand assets, shared wrappers |
 //! | [`context`], [`fixtures`], [`prefs`] | context references, mock data, stored preferences |
 //!
-//! Everything a running Klyro shows is simulated: no model provider, cluster
-//! or credential is reachable from this build.
+//! Chat uses the selected provider. Infrastructure evidence is still synthetic.
 mod actions;
 mod app;
 #[cfg(feature = "capture")]
@@ -26,6 +25,7 @@ mod conversation;
 mod fixtures;
 mod gallery;
 mod prefs;
+mod providers;
 mod sessions;
 mod settings;
 mod ui;

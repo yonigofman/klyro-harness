@@ -15,6 +15,8 @@ hot-reload = ["dep:gpui-pre", "gpui-pre/hot-reload"]
 capture = ["gpui-kit/test-support", "dep:image"]
 
 [dependencies]
+klyro-kubernetes = { path = "../crates/kubernetes" }
+klyro-codex = { path = "../crates/codex" }
 klyro-genui = { path = "../crates/genui" }
 klyro-agent = { path = "../crates/agent" }
 serde = { version = "1", features = ["derive"] }
@@ -31,6 +33,7 @@ gpui-kit = { version = "=0.12.0", default-features = false, features = ["gpui-pr
 debug = 0
 
 [dev-dependencies]
+klyro-kubernetes = { path = "../crates/kubernetes", features = ["test-support"] }
 gpui-kit = { version = "=0.12.0", features = ["test-support"], default-features = false }
 # Saves the review frames the capture harness renders. Already in this graph
 # through GPUI's own image decoding.

@@ -8,7 +8,6 @@
 //! unknown or malformed line is ignored instead of discarding the rest.
 use gpui_kit::component::ThemeMode;
 use gpui_kit::{App, BorrowAppContext as _, Global};
-#[cfg(test)]
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -50,6 +49,7 @@ pub struct Preferences {
     sidebar_collapsed: bool,
     inspector_visible: bool,
     agent_mode: String,
+    approved_default_context: Option<String>,
 }
 
 impl Default for Preferences {
@@ -60,6 +60,7 @@ impl Default for Preferences {
             sidebar_collapsed: false,
             inspector_visible: true,
             agent_mode: crate::composer::DEFAULT_MODE.to_owned(),
+            approved_default_context: None,
         }
     }
 }
@@ -92,6 +93,11 @@ impl Preferences {
                 "sidebar_collapsed" => prefs.sidebar_collapsed = value == "true",
                 "inspector_visible" => prefs.inspector_visible = value != "false",
                 "agent_mode" => prefs.set_agent_mode(value),
+                "approved_default_context"
+                    if value.len() == 64 && value.bytes().all(|b| b.is_ascii_hexdigit()) =>
+                {
+                    prefs.approved_default_context = Some(value.to_owned());
+                }
                 _ => {}
             }
         }
@@ -146,6 +152,14 @@ impl Preferences {
         }
     }
 
+    pub fn approved_default_context(&self) -> Option<&str> {
+        self.approved_default_context.as_deref()
+    }
+
+    pub fn approve_default_context(&mut self, fingerprint: Option<String>) {
+        self.approved_default_context = fingerprint;
+    }
+
     /// Writes the file. A failure is not worth interrupting the session for,
     /// so the preference stays in memory for this run.
     fn save(&self) {
@@ -153,11 +167,12 @@ impl Preferences {
             return;
         };
         let body = format!(
-            "# Klyro preferences\nappearance = {}\nsidebar_collapsed = {}\ninspector_visible = {}\nagent_mode = {}\n",
+            "# Klyro preferences\nappearance = {}\nsidebar_collapsed = {}\ninspector_visible = {}\nagent_mode = {}\napproved_default_context = {}\n",
             if self.dark { "dark" } else { "light" },
             self.sidebar_collapsed,
             self.inspector_visible,
-            self.agent_mode
+            self.agent_mode,
+            self.approved_default_context().unwrap_or_default()
         );
         if let Some(parent) = path.parent() {
             let _ = std::fs::create_dir_all(parent);
@@ -172,7 +187,6 @@ impl Preferences {
     }
 
     /// The file this instance writes to.
-    #[cfg(test)]
     pub fn path(&self) -> Option<&Path> {
         self.path.as_deref()
     }

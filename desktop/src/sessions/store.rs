@@ -202,7 +202,7 @@ impl SessionStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
+    use chrono::{Local, TimeZone};
 
     fn store_with(titles: &[&str]) -> SessionStore {
         let mut store = SessionStore::default();
@@ -214,11 +214,14 @@ mod tests {
 
     #[test]
     fn pinned_sessions_lead_and_the_rest_group_by_local_day() {
-        let now = SystemTime::now();
+        let local_noon =
+            |day| SystemTime::from(Local.with_ymd_and_hms(2026, 2, day, 12, 0, 0).unwrap());
+        let now = local_noon(11);
         let mut store = store_with(&["Rollout", "Worker", "Audit"]);
         let ids: Vec<_> = store.all().iter().map(|session| session.id).collect();
-        store.by_id_mut(ids[1]).unwrap().last_activity = now - Duration::from_secs(26 * 3600);
-        store.by_id_mut(ids[2]).unwrap().last_activity = now - Duration::from_secs(80 * 3600);
+        for (id, day) in ids.iter().zip([11, 10, 7]) {
+            store.by_id_mut(*id).unwrap().last_activity = local_noon(day);
+        }
         store.toggle_pin(ids[2]);
 
         let groups = store.groups("", now);

@@ -1,5 +1,5 @@
 use crate::actions::{NextAttachmentType, PreviousAttachmentType};
-use crate::context::{ContextKind, ContextRef};
+use crate::context::{ContextKind, ContextRef, LiveCatalog};
 use crate::fixtures::FIXTURES;
 use crate::ui;
 use gpui_kit::{
@@ -16,7 +16,7 @@ use gpui_kit::{
     prelude::*,
     *,
 };
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 pub fn glyph(kind: ContextKind) -> Glyph {
     match kind {
@@ -56,6 +56,7 @@ pub struct ContextPicker {
     recent: Vec<ContextRef>,
     recent_at_open: Vec<ContextRef>,
     catalog: Catalog,
+    live: Option<Arc<LiveCatalog>>,
     fail_first_read: bool,
 }
 impl EventEmitter<PickerEvent> for ContextPicker {}
@@ -70,6 +71,7 @@ impl ContextPicker {
             recent: vec![],
             recent_at_open: vec![],
             catalog: Catalog::Idle,
+            live: None,
             fail_first_read,
         }
     }
@@ -84,6 +86,27 @@ impl ContextPicker {
             cx.notify();
         }
     }
+    pub fn set_live_catalog(&mut self, live: Option<Arc<LiveCatalog>>, cx: &mut Context<Self>) {
+        if self.live != live {
+            self.live = live;
+            cx.notify();
+        }
+    }
+
+    pub fn live_catalog(&self) -> Option<Arc<LiveCatalog>> {
+        self.live.clone()
+    }
+
+    pub fn has_live_catalog(&self) -> bool {
+        self.live.is_some()
+    }
+
+    pub fn contains_live(&self, item: &ContextRef) -> bool {
+        self.live
+            .as_ref()
+            .is_some_and(|catalog| catalog.entries.contains(item))
+    }
+
     pub fn show(
         &mut self,
         category: Option<ContextKind>,
@@ -102,7 +125,7 @@ impl ContextPicker {
         self.open = true;
         self.command
             .update(cx, |cmd, cx| cmd.set_query(query.to_owned(), w, cx));
-        if self.catalog == Catalog::Idle {
+        if self.live.is_none() && self.catalog == Catalog::Idle {
             self.load(cx);
         }
         cx.notify();
@@ -137,7 +160,7 @@ impl ContextPicker {
     fn confirm(&mut self, item: ContextRef, cx: &mut Context<Self>) {
         if self.mention || !self.selected.contains(&item) {
             self.recent.retain(|other| other.id != item.id);
-            self.recent.insert(0, item);
+            self.recent.insert(0, item.clone());
             self.recent.truncate(5);
         }
         cx.emit(PickerEvent::Picked {
@@ -149,16 +172,36 @@ impl ContextPicker {
         let mut groups = [
             ("Recent", vec![]),
             ("Suggested", vec![]),
-            ("More context", vec![]),
+            (
+                if self.live.is_some() {
+                    "Kubernetes resources"
+                } else {
+                    "More context"
+                },
+                vec![],
+            ),
         ];
         let category = CATEGORIES[self.category_index].1;
         let accepts = |item: &ContextRef| category.is_none_or(|kind| kind == item.kind);
-        groups[0]
-            .1
-            .extend(self.recent_at_open.iter().filter(|r| accepts(r)).copied());
-        for (index, r) in FIXTURES.iter().enumerate() {
+        let entries = self
+            .live
+            .as_ref()
+            .map_or(FIXTURES, |catalog| catalog.entries.as_slice());
+        groups[0].1.extend(
+            self.recent_at_open
+                .iter()
+                .filter(|r| accepts(r) && entries.contains(r))
+                .cloned(),
+        );
+        for (index, r) in entries.iter().enumerate() {
             if accepts(r) && !self.recent_at_open.contains(r) {
-                groups[if index < 4 { 1 } else { 2 }].1.push(*r);
+                groups[if self.live.is_none() && index < 4 {
+                    1
+                } else {
+                    2
+                }]
+                .1
+                .push(r.clone());
             }
         }
         groups
@@ -166,16 +209,22 @@ impl ContextPicker {
             .filter(|(_, items)| !items.is_empty())
             .collect()
     }
-    fn item(&self, r: ContextRef) -> CommandItem {
-        let checked = self.selected.contains(&r);
+    fn item(&self, r: &ContextRef) -> CommandItem {
+        let checked = self.selected.contains(r);
+        let r = r.clone();
         CommandItem::new()
-            .label(r.name)
-            .keywords([r.resource_type, r.namespace, r.source])
+            .label(r.name.to_string())
+            .keywords([
+                r.resource_type.to_string(),
+                r.namespace.to_string(),
+                r.source.to_string(),
+            ])
             .checked(checked)
             .child(move |_, cx| {
+                let id = r.id.to_string();
                 h_flex()
-                    .id(r.id)
-                    .debug_selector(move || r.id.to_string())
+                    .id(SharedString::from(id.clone()))
+                    .debug_selector(move || id.clone())
                     .w_full()
                     .gap_2()
                     .child(
@@ -192,7 +241,7 @@ impl ContextPicker {
                                     .truncate()
                                     .text_size(px(ui::CODE_SIZE))
                                     .font_family(cx.theme().mono_font_family.clone())
-                                    .child(r.name),
+                                    .child(r.name.to_string()),
                             )
                             .child(
                                 div()
@@ -264,9 +313,28 @@ impl ContextPicker {
                             .font_weight(FontWeight::SEMIBOLD)
                             .child("Attach context"),
                     )
-                    .child(ui::caption("Mock catalog", cx)),
+                    .child(
+                        ui::caption(
+                            self.live.as_ref().map_or_else(
+                                || "Sample catalog".to_owned(),
+                                |catalog| {
+                                    format!(
+                                        "{} / {}",
+                                        catalog.scope.context, catalog.scope.namespace
+                                    )
+                                },
+                            ),
+                            cx,
+                        )
+                        .truncate(),
+                    ),
             )
             .child(tabs);
+        let status = if self.live.is_some() {
+            Catalog::Ready
+        } else {
+            self.catalog
+        };
         let owner = cx.weak_entity();
         let mut command = Command::new(&self.command)
             .small()
@@ -287,35 +355,49 @@ impl ContextPicker {
                 let _ = owner.update(cx, |this, cx| this.dismiss(cx));
             });
         let groups = self.groups();
-        if self.catalog == Catalog::Ready {
+        if status == Catalog::Ready {
             for (label, items) in &groups {
                 command = command.group(
                     CommandGroup::new()
                         .label(*label)
-                        .items(items.iter().map(|r| self.item(*r))),
+                        .items(items.iter().map(|r| self.item(r))),
                 );
             }
             let owner = cx.weak_entity();
             command = command.on_confirm(move |index, _, cx| {
-                if let Some(&r) = groups
+                if let Some(r) = groups
                     .get(index.section)
                     .and_then(|(_, rows)| rows.get(index.row))
                 {
-                    let _ = owner.update(cx, |this, cx| this.confirm(r, cx));
+                    let _ = owner.update(cx, |this, cx| this.confirm(r.clone(), cx));
                 }
             });
         } else {
             command = command.empty(|_, _, _| div());
         }
         panel = panel.child(command);
-        match self.catalog {
+        if let Some(catalog) = self.live.as_ref() {
+            if catalog.partial {
+                panel = panel.child(ui::caption("Showing the first page of live resources.", cx));
+            }
+            if catalog.pods_unavailable {
+                panel = panel.child(ui::caption("Pod names could not be loaded.", cx));
+            }
+        }
+        if self.live.is_none() && status == Catalog::Ready {
+            panel = panel.child(div().px_2().child(ui::caption(
+                "Open Kubernetes evidence to connect a live namespace.",
+                cx,
+            )));
+        }
+        match status {
             Catalog::Loading => {
                 panel = panel.child(
                     h_flex()
                         .gap_2()
                         .p_2()
                         .child(gpui_kit::component::spinner::Spinner::new().small())
-                        .child(ui::caption("Reading mock catalog…", cx)),
+                        .child(ui::caption("Reading sample catalog…", cx)),
                 )
             }
             Catalog::Failed => {
@@ -379,7 +461,7 @@ impl Render for ContextPicker {
                     .ghost()
                     .icon(Glyph::Paperclip)
                     .label("Context")
-                    .tooltip("Attach mock infrastructure context"),
+                    .tooltip("Attach infrastructure context"),
             )
             .on_open_change(cx.listener(|this, open, w, cx| {
                 if *open {

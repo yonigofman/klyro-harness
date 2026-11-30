@@ -20,6 +20,9 @@ use gpui_kit::{
 /// commands that do not belong to one window.
 pub fn init(cx: &mut App) {
     gpui_kit::init(cx);
+    cx.set_global(crate::providers::LaunchProvider(
+        crate::providers::Provider::Demo,
+    ));
     // Start from preferences that are never written. `main` replaces them
     // with the stored ones, so a test or the gallery leaves no file behind.
     crate::prefs::install(Preferences::in_memory(), cx);
@@ -93,7 +96,21 @@ pub fn window_options(cx: &App) -> WindowOptions {
 
 /// Opens the workspace window with the saved preferences applied.
 pub fn open(prefs: Preferences, cx: &mut App) {
-    crate::prefs::install(prefs, cx);
+    use crate::providers::{LaunchProvider, Provider};
+    let demo = std::env::args_os().any(|a| a == "--demo");
+    cx.set_global(LaunchProvider(if demo {
+        Provider::Demo
+    } else {
+        Provider::ChatGpt
+    }));
+    crate::prefs::install(
+        if demo {
+            Preferences::in_memory()
+        } else {
+            prefs
+        },
+        cx,
+    );
     apply_preferences(cx);
     let empty = std::env::args_os().any(|arg| arg == "--empty-workspace");
     gpui_kit::open_window(window_options(cx), cx, |window: &mut Window, cx| {

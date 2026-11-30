@@ -30,6 +30,7 @@ impl Workspace {
             .push(Self::make_composer(id, false, window, cx));
         self.clear_filter(window, cx);
         self.select(index, window, cx);
+        self.connect_new_session(id, window, cx);
     }
 
     /// Pins or unpins a session. Pinning is reversible, so it commits at once.
@@ -187,6 +188,7 @@ impl Workspace {
             })
             .flatten();
         self.cancel_run(session);
+        self.cluster_panels.remove(&session);
         self.store.remove(session);
         self.composers.remove(index);
         if self.rename.as_ref().is_some_and(|r| r.session == session) {

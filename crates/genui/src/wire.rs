@@ -1,5 +1,7 @@
 //! Klyro's json-render catalog. Wire names and decoder details stay out of the native view.
-use super::{Component, MAX_NODES, MetricSource, Rejection, Selection, TableSource};
+use super::{
+    Component, Infrastructure, MAX_NODES, MetricSource, Rejection, Selection, TableSource,
+};
 use serde::{Deserialize, Deserializer, de::value::StringDeserializer};
 use serde_json::value::RawValue;
 
@@ -52,6 +54,10 @@ enum Kind {
     Text,
     Metric,
     Table,
+    TopologyMap,
+    DeploymentHealth,
+    PodGrid,
+    ResourceCard,
 }
 
 #[derive(Deserialize)]
@@ -85,6 +91,17 @@ enum MetricBinding {
 #[serde(rename_all = "camelCase")]
 enum TableBinding {
     Replicas,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum WorkloadBinding {
+    Deployment,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Workload {
+    #[serde(deserialize_with = "symbol")]
+    source: WorkloadBinding,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -141,6 +158,19 @@ pub(super) fn component(raw: &RawValue) -> Result<Component, Rejection> {
                 source: MetricBinding::ReadyReplicas,
             } = decode(element.props)?;
             Ok(Component::Metric(MetricSource::ReadyReplicas))
+        }
+        Kind::TopologyMap | Kind::DeploymentHealth | Kind::PodGrid | Kind::ResourceCard => {
+            let Workload {
+                source: WorkloadBinding::Deployment,
+            } = decode(element.props)?;
+            let kind = match element.kind {
+                Kind::TopologyMap => Infrastructure::TopologyMap,
+                Kind::DeploymentHealth => Infrastructure::DeploymentHealth,
+                Kind::PodGrid => Infrastructure::PodGrid,
+                Kind::ResourceCard => Infrastructure::ResourceCard,
+                _ => unreachable!(),
+            };
+            Ok(Component::Infrastructure(kind))
         }
         Kind::Table => {
             let Table {

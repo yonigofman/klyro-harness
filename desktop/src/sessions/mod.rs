@@ -114,6 +114,9 @@ pub enum RunState {
 #[derive(Clone)]
 pub struct Turn {
     pub surface: Option<std::sync::Arc<klyro_genui::Surface>>,
+    pub reports: Vec<std::sync::Arc<crate::workspace::investigation::Report>>,
+    pub selected_live_pod: Option<(usize, String)>,
+    pub expanded_report: Option<usize>,
     pub evidence: Option<&'static Snapshot>,
     pub prompt: crate::composer::Prompt,
     pub activity: Vec<klyro_agent::Event>,
@@ -155,6 +158,12 @@ pub struct SessionRecord {
 impl Turn {
     pub fn output(&self) -> Option<&str> {
         match self.state {
+            RunState::Reading if !self.prompt.model.provider.is_demo() => {
+                Some("Waiting for a response…")
+            }
+            RunState::Stopped if !self.prompt.model.provider.is_demo() => {
+                Some(self.answer.as_deref().unwrap_or("Response stopped."))
+            }
             RunState::Reading => Some("Reading the local fixture…"),
             RunState::Stopped => Some("Simulation stopped."),
             _ => self.answer.as_deref(),
@@ -277,7 +286,7 @@ impl Session {
                 self.title.push('…');
             }
         }
-        if self.snapshot.is_none() {
+        if prompt.model.provider.is_demo() && self.snapshot.is_none() {
             let mut matches = crate::fixtures::SAMPLES.iter().filter(|sample| {
                 prompt.text.eq_ignore_ascii_case(sample.workload)
                     || prompt.text.eq_ignore_ascii_case(sample.title)
@@ -290,7 +299,8 @@ impl Session {
                 self.use_sample(sample);
             }
         }
-        let state = if self.sample_answer(prompt.mode).is_some() {
+        let state = if !prompt.model.provider.is_demo() || self.sample_answer(prompt.mode).is_some()
+        {
             RunState::Reading
         } else {
             RunState::Complete
@@ -298,7 +308,12 @@ impl Session {
         self.turn_count += 1;
         self.turns.push(Turn {
             surface: None,
-            evidence: self.snapshot.filter(|_| self.state == State::Ready),
+            reports: Vec::new(),
+            selected_live_pod: None,
+            expanded_report: None,
+            evidence: self
+                .snapshot
+                .filter(|_| prompt.model.provider.is_demo() && self.state == State::Ready),
             answer: None,
             activity: Vec::new(),
             activity_expanded: false,

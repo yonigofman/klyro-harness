@@ -74,7 +74,7 @@ fn mentioned_text(prompt: &Prompt, cx: &App) -> impl IntoElement {
         );
     let mentions = prompt.context.clone();
     let text = InteractiveText::new("prompt-text", text).tooltip(move |offset, window, cx| {
-        let item = mentions
+        let item = &mentions
             .iter()
             .find(|mention| mention.range.contains(&offset))?
             .item;
@@ -102,8 +102,8 @@ pub fn agent_signature(
     cx: &App,
 ) -> impl IntoElement {
     let settings = {
-        let mut settings = format!("{} · {}", prompt.mode, prompt.model);
-        if let Some(effort) = prompt.effort {
+        let mut settings = format!("{} · {}", prompt.mode, prompt.model.info.display_name);
+        if let Some(effort) = &prompt.effort {
             settings.push_str(&format!(" / {effort}"));
         }
         settings
@@ -115,7 +115,7 @@ pub fn agent_signature(
         .gap_2()
         .child(img(mark).size(px(16.)))
         .child(Label::new("Klyro").font_weight(FontWeight::SEMIBOLD))
-        .child(caption("Local preview", cx))
+        .child(caption(prompt.model.source_label(), cx))
         .tooltip(move |window, cx| Tooltip::new(settings.clone()).build(window, cx))
 }
 
@@ -128,9 +128,19 @@ pub fn markdown(index: usize, body: impl Into<SharedString>) -> impl IntoElement
         .child(TextView::markdown(("reply-body", index), body).selectable(true))
 }
 
+/// Keep external image URLs and link handlers out of model-authored Markdown.
+pub fn chat_markdown(index: usize, text: String) -> impl IntoElement {
+    div().min_w_0().max_w(px(ui::READING_WIDTH)).child(
+        TextView::markdown(("chatgpt-body", index), text)
+            .selectable(true)
+            .image_source(|_| "icons/image.svg".into())
+            .link(|_, _| None),
+    )
+}
+
 /// Where a turn stands. A finished turn says nothing: its answer is the
 /// evidence that it finished.
-pub fn run_state(state: RunState, cx: &App) -> Option<AnyElement> {
+pub fn run_state(state: RunState, live: bool, cx: &App) -> Option<AnyElement> {
     let waiting = |label: &'static str| {
         h_flex()
             .gap_2()
@@ -140,6 +150,7 @@ pub fn run_state(state: RunState, cx: &App) -> Option<AnyElement> {
             .into_any_element()
     };
     match state {
+        RunState::Reading if live => Some(waiting("Waiting for response")),
         RunState::Reading => Some(waiting("Reading the local fixture")),
         RunState::Streaming => Some(waiting("Answering")),
         RunState::Stopped => Some(
@@ -164,6 +175,7 @@ pub fn run_state(state: RunState, cx: &App) -> Option<AnyElement> {
 pub fn message_actions(
     index: usize,
     body: impl Into<SharedString>,
+    show_retry: bool,
     on_retry: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     cx: &App,
 ) -> impl IntoElement {
@@ -190,15 +202,17 @@ pub fn message_actions(
                     );
                 }),
         )
-        .child(
-            Button::new(("retry-reply", index))
-                .ghost()
-                .xsmall()
-                .icon(Glyph::RotateCw)
-                .accessibility_label("Read this evidence again")
-                .tooltip("Read this evidence again")
-                .on_click(on_retry),
-        )
+        .when(show_retry, |row| {
+            row.child(
+                Button::new(("retry-reply", index))
+                    .ghost()
+                    .xsmall()
+                    .icon(Glyph::RotateCw)
+                    .accessibility_label("Read this evidence again")
+                    .tooltip("Read this evidence again")
+                    .on_click(on_retry),
+            )
+        })
 }
 
 /// Identity for the copy notification, so repeated copies replace one toast

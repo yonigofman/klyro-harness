@@ -1,6 +1,6 @@
-//! Provider-independent references to infrastructure context. A prompt only
-//! ever carries this metadata: no manifest body, log text or credential
-//! crosses into a turn. The local catalogue lives in [`crate::fixtures`].
+//! Provider-independent references to sample and scoped Kubernetes resources.
+use std::borrow::Cow;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ContextKind {
     File,
@@ -10,13 +10,65 @@ pub enum ContextKind {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LiveKind {
+    Deployment,
+    Pod,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LiveResource {
+    pub uid: String,
+    pub kind: LiveKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContextRef {
-    pub id: &'static str,
-    pub name: &'static str,
+    pub id: Cow<'static, str>,
+    pub name: Cow<'static, str>,
     pub kind: ContextKind,
-    pub resource_type: &'static str,
-    pub namespace: &'static str,
-    pub source: &'static str,
+    pub resource_type: Cow<'static, str>,
+    pub namespace: Cow<'static, str>,
+    pub source: Cow<'static, str>,
+    pub live: Option<LiveResource>,
+}
+
+impl ContextRef {
+    pub fn kubernetes(
+        scope: &klyro_kubernetes::Scope,
+        uid: &str,
+        name: &str,
+        kind: LiveKind,
+    ) -> Self {
+        let klyro_kubernetes::Scope { context, namespace } = scope;
+        let resource_type = match kind {
+            LiveKind::Deployment => "Deployment",
+            LiveKind::Pod => "Pod",
+        };
+        Self {
+            id: format!(
+                "k8s:{}:{context}/{namespace}/{resource_type}/{uid}",
+                context.len()
+            )
+            .into(),
+            name: name.to_owned().into(),
+            kind: ContextKind::Resource,
+            resource_type: resource_type.into(),
+            namespace: namespace.clone().into(),
+            source: context.clone().into(),
+            live: Some(LiveResource {
+                kind,
+                uid: uid.to_owned(),
+            }),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LiveCatalog {
+    pub scope: klyro_kubernetes::Scope,
+    pub entries: Vec<ContextRef>,
+    pub partial: bool,
+    pub pods_unavailable: bool,
 }
 
 /// One selected occurrence in the prompt, in UTF-8 source bytes.

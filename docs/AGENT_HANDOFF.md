@@ -38,4 +38,4 @@ A phase is complete only when every applicable acceptance criterion has evidence
 
 ## Current handoff
 
-Phase 03 is ready for owner review. The desktop renders a two-stage fixture result and opens recorded pod evidence when a replica is selected. Review the first checkpoint and both native captures before deciding whether to authorize Phase 04. [Development status](STATUS.md) · [Native result protocol](adr/0005-native-result-surfaces.md) · [Provider and persistence decisions](adr/0004-bounded-runs-and-local-provider.md)
+Phase 04 was published at `4dc59a3` on `codex/phase-04-kubernetes`. Phase 05 adds per-turn Kubernetes reads from attached resources and optional automatic connection to the approved default for new sessions. The runtime and renderer passed the mock end-to-end check. Phase 05 is local for owner review. Use status for commands and remaining live smoke verification. [Development status](STATUS.md) · [Kubernetes read policy](adr/0009-scoped-investigation-tools.md)

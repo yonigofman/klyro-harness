@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/agent", "crates/policy", "crates/genui", "crates/cli"]
+members = ["crates/agent", "crates/policy", "crates/genui", "crates/cli", "crates/codex", "crates/kubernetes"]
 exclude = ["desktop"]
 resolver = "2"
 

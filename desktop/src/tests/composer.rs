@@ -22,7 +22,10 @@ fn completion_and_stop_stay_with_the_originating_session(cx: &mut TestAppContext
     cx.update(|_, cx| {
         let p = &workspace.read(cx).sessions().all()[0].turns[0].prompt;
         assert_eq!(
-            p.context.iter().map(|r| r.item.id).collect::<Vec<_>>(),
+            p.context
+                .iter()
+                .map(|r| r.item.id.as_ref())
+                .collect::<Vec<_>>(),
             ["sample:deploy:staging:queue-worker"]
         );
         assert_eq!(p.skills, ["probe-analysis"]);
@@ -64,7 +67,7 @@ fn searchable_model_controls_reasoning_capabilities(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     cx.update(|_, cx| {
         let prompt = &workspace.read(cx).sessions().all()[0].turns[0].prompt;
-        assert_eq!(prompt.model, "Swift");
+        assert_eq!(prompt.model.info.display_name, "Swift");
         assert_eq!(prompt.effort, None);
     });
 }
@@ -215,7 +218,7 @@ fn prompt_settings_focus_and_execution(cx: &mut TestAppContext) {
         let turns = &workspace.read(cx).sessions().all()[0].turns;
         assert_eq!(turns.len(), 1);
         assert_eq!(turns[0].prompt.mode, "Plan");
-        assert_eq!(turns[0].prompt.effort, Some("High"));
+        assert_eq!(turns[0].prompt.effort.as_deref(), Some("High"));
         assert!(matches!(turns[0].state, RunState::Reading));
     });
     cx.executor().advance_clock(Duration::from_millis(900));
@@ -422,7 +425,7 @@ fn horizontal_arrows_switch_picker_types_and_keep_the_query(cx: &mut TestAppCont
             draft
                 .context
                 .iter()
-                .map(|m| m.item.name)
+                .map(|m| m.item.name.as_ref())
                 .collect::<Vec<_>>(),
             ["ready_replicas", "probe-events.log"]
         );
@@ -445,4 +448,266 @@ fn horizontal_arrows_switch_picker_types_and_keep_the_query(cx: &mut TestAppCont
         );
         assert!(draft.text.ends_with("abc"));
     });
+}
+
+#[cfg(unix)]
+#[gpui_kit::test]
+fn chatgpt_sign_in_preserves_draft_and_streams_into_the_session(cx: &mut TestAppContext) {
+    use crate::providers::Account;
+    cx.dispatcher.allow_parking();
+    use std::{
+        path::Path,
+        time::{Duration, Instant},
+    };
+    #[track_caller]
+    fn wait_for(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
+        let deadline = Instant::now() + Duration::from_secs(8);
+        loop {
+            cx.run_until_parked();
+            if done(cx) {
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "desktop subscription state timed out"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+    let (shell, mut harness) = workspace(cx);
+    let cx = &mut harness;
+    let dir = tempfile::tempdir().unwrap();
+    let server =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/codex/tests/support/app_server.py");
+    let backend = klyro_codex::Backend::with_executable(dir.path().into(), server);
+    cx.update(|_, cx| Account::use_test_backend(backend, cx));
+    cx.simulate_keystrokes(NEW_SESSION_KEY);
+    let picker = cx.debug_bounds("provider-picker").unwrap().center();
+    cx.simulate_click(picker, Modifiers::none());
+    cx.executor().advance_clock(Duration::from_millis(500));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("up enter");
+    cx.update(|_, cx| {
+        assert_eq!(
+            shell.read(cx).active_composer().read(cx).provider,
+            crate::providers::Provider::ChatGpt
+        );
+    });
+    wait_for(cx, |cx| cx.debug_bounds("chatgpt-signed-out").is_some());
+    cx.simulate_keystrokes(COMPOSER_KEY);
+    cx.simulate_input("Say hello");
+    cx.simulate_keystrokes("enter");
+    assert!(!dir.path().join("received").exists());
+    cx.update(|_, cx| assert!(shell.read(cx).sessions().active().unwrap().turns.is_empty()));
+    let action = cx.debug_bounds("chatgpt-account").unwrap().center();
+    cx.simulate_click(action, Modifiers::none());
+    wait_for(cx, |cx| cx.debug_bounds("chatgpt-connected").is_some());
+    let models = cx.debug_bounds("model-picker").unwrap().center();
+    cx.simulate_click(models, Modifiers::none());
+    cx.simulate_input("Another");
+    cx.executor().advance_clock(Duration::from_millis(500));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("down enter");
+    let efforts = cx.debug_bounds("effort-picker").unwrap().center();
+    cx.simulate_click(efforts, Modifiers::none());
+    cx.simulate_keystrokes("down enter");
+    cx.simulate_keystrokes(COMPOSER_KEY);
+    cx.simulate_keystrokes("enter");
+    wait_for(cx, |cx| {
+        cx.update(|_, cx| {
+            shell
+                .read(cx)
+                .sessions()
+                .active()
+                .unwrap()
+                .turns
+                .last()
+                .is_some_and(|t| t.state == crate::sessions::RunState::Complete)
+        })
+    });
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("received")).unwrap(),
+        "Say hello"
+    );
+    cx.update(|_, cx| {
+        let t = &shell.read(cx).sessions().active().unwrap().turns[0];
+        assert_eq!(t.prompt.model.source_label(), "ChatGPT · Another model");
+        assert_eq!(t.prompt.effort.as_deref(), Some("high"));
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("model")).unwrap(),
+            "fixture-small"
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("effort")).unwrap(),
+            "high"
+        );
+        assert_eq!(t.output(), Some("Hello world"));
+        assert!(t.evidence.is_none() && t.surface.is_none());
+    });
+    cx.simulate_input("Explain @");
+    cx.executor().advance_clock(Duration::from_millis(250));
+    cx.run_until_parked();
+    let resource = cx
+        .debug_bounds("sample:deploy:staging:checkout-api")
+        .unwrap()
+        .center();
+    cx.simulate_click(resource, Modifiers::none());
+    cx.simulate_keystrokes("escape");
+    cx.simulate_keystrokes("enter");
+    wait_for(cx, |cx| {
+        cx.update(|_, cx| {
+            let turns = &shell.read(cx).sessions().active().unwrap().turns;
+            turns.len() == 2 && turns[1].state == crate::sessions::RunState::Complete
+        })
+    });
+    let payload: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.path().join("received")).unwrap()).unwrap();
+    assert_eq!(payload["current_user_message"], "Explain @checkout-api");
+    let context = payload["selected_context"].as_array().unwrap();
+    assert_eq!(context.len(), 1);
+    assert_eq!(context[0]["name"], "checkout-api");
+    assert_eq!(context[0]["synthetic"], true);
+    assert_eq!(context[0]["observation"]["ready"], 2);
+    assert!(!payload.to_string().contains("queue-worker"));
+    assert_eq!(payload["previous_exchanges"][0]["assistant"], "Hello world");
+    let scope = klyro_kubernetes::Scope {
+        context: "local-reviewed".into(),
+        namespace: "testing".into(),
+    };
+    let catalog = crate::context::LiveCatalog {
+        entries: vec![crate::context::ContextRef::kubernetes(
+            &scope,
+            "private-uid",
+            "test-api",
+            crate::context::LiveKind::Deployment,
+        )],
+        scope,
+        partial: false,
+        pods_unavailable: false,
+    };
+    cx.update(|window, cx| {
+        shell.update(cx, |workspace, cx| {
+            workspace.use_test_live_catalog(Some(catalog.clone()), window, cx);
+        })
+    });
+    cx.simulate_input("Explain @");
+    cx.run_until_parked();
+    assert!(
+        cx.debug_bounds("sample:deploy:staging:checkout-api")
+            .is_none()
+    );
+    let live_row = cx
+        .debug_bounds("k8s:14:local-reviewed/testing/Deployment/private-uid")
+        .unwrap()
+        .center();
+    cx.simulate_click(live_row, Modifiers::none());
+    cx.simulate_keystrokes("enter");
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("received")).unwrap(),
+        payload.to_string()
+    );
+    // Escape keeps both the unshared draft and its inline resource identity.
+    cx.simulate_keystrokes("escape");
+    cx.update(|_, cx| {
+        let draft = shell.read(cx).active_composer().read(cx).draft(cx);
+        assert!(draft.text.contains("@test-api"));
+        assert_eq!(draft.context.len(), 1);
+    });
+    cx.simulate_keystrokes(COMPOSER_KEY);
+    cx.simulate_keystrokes("enter");
+    cx.simulate_keystrokes("enter");
+    wait_for(cx, |cx| {
+        cx.update(|_, cx| {
+            let turns = &shell.read(cx).sessions().active().unwrap().turns;
+            turns.len() == 3 && turns[2].state == crate::sessions::RunState::Complete
+        })
+    });
+    let received = std::fs::read_to_string(dir.path().join("received")).unwrap();
+    let payload: serde_json::Value = serde_json::from_str(&received).unwrap();
+    assert_eq!(
+        payload["selected_kubernetes_resources"],
+        serde_json::json!([
+            {"resource":1,"kind":"Deployment", "name":"test-api", "namespace":"testing"}
+        ])
+    );
+    assert!(!received.contains("private-uid") && !received.contains("local-reviewed"));
+    let observation = std::fs::read_to_string(dir.path().join("tool-observation")).unwrap();
+    assert!(!observation.contains("internal-only") && !observation.contains("private-uid"));
+    let observation: serde_json::Value = serde_json::from_str(&observation).unwrap();
+    assert_eq!(observation["observation"]["ready"], 2);
+    assert_eq!(
+        observation["observation"]["events"]["signals"]["Unhealthy"],
+        1
+    );
+    assert!(cx.debug_bounds("live-report-2-0").is_some());
+    let evidence_button = cx.debug_bounds("expand-live-report-2-0").unwrap().center();
+    cx.simulate_click(evidence_button, Modifiers::none());
+    cx.update(|_, cx| {
+        let turn = &shell.read(cx).sessions().active().unwrap().turns[2];
+        assert!(
+            turn.activity
+                .iter()
+                .any(|event| matches!(event.kind, klyro_agent::EventKind::Denied))
+        );
+        assert!(turn.activity.iter().any(|event| matches!(
+            event.kind,
+            klyro_agent::EventKind::Read("kubernetes_status")
+        )));
+        assert_eq!(turn.reports.len(), 1);
+        assert_eq!(turn.expanded_report, Some(0));
+    });
+    cx.simulate_keystrokes(COMPOSER_KEY);
+    cx.simulate_input("How many deployments are there?");
+    cx.simulate_keystrokes("enter");
+    assert!(!dir.path().join("namespace-observation").exists());
+    cx.simulate_keystrokes("enter");
+    wait_for(cx, |cx| {
+        cx.update(|_, cx| {
+            let turns = &shell.read(cx).sessions().active().unwrap().turns;
+            turns.len() == 4 && turns[3].state == crate::sessions::RunState::Complete
+        })
+    });
+    let count_output = std::fs::read_to_string(dir.path().join("namespace-observation")).unwrap();
+    let count: serde_json::Value = serde_json::from_str(&count_output).unwrap();
+    assert_eq!(count["observation"]["count"], 2);
+    assert_eq!(count["observation"]["complete"], true);
+    assert!(!count_output.contains("test-worker"));
+    cx.update(|_, cx| {
+        let entry = shell.read(cx).sessions().active().unwrap();
+        assert!(entry.turns[3].prompt.context.is_empty());
+        assert_eq!(
+            entry.turns[3].output(),
+            Some("There are 2 Deployments in the connected namespace.")
+        );
+        assert!(entry.turns[3].activity.iter().any(|event| matches!(
+            event.kind,
+            klyro_agent::EventKind::Read("kubernetes_deployment_count")
+        )));
+    });
+    assert!(cx.debug_bounds("live-report-3-0").is_some());
+    assert!(
+        !std::fs::read_to_string(dir.path().join("received"))
+            .unwrap()
+            .contains("test-api")
+    );
+    cx.update(|window, cx| {
+        shell.update(cx, |workspace, cx| {
+            workspace.use_test_live_catalog(None, window, cx);
+        })
+    });
+    cx.simulate_keystrokes(COMPOSER_KEY);
+    cx.simulate_input("Hello again");
+    cx.simulate_keystrokes("enter");
+    wait_for(cx, |cx| {
+        cx.update(|_, cx| {
+            let turns = &shell.read(cx).sessions().active().unwrap().turns;
+            turns.len() == 5 && turns[4].state == crate::sessions::RunState::Complete
+        })
+    });
+    let replay = std::fs::read_to_string(dir.path().join("received")).unwrap();
+    assert!(!replay.contains("There are 2 Deployments"));
+    assert!(!replay.contains("testing"));
+    let action = cx.debug_bounds("chatgpt-account").unwrap().center();
+    cx.simulate_click(action, Modifiers::none());
+    wait_for(cx, |cx| cx.debug_bounds("chatgpt-signed-out").is_some());
 }

@@ -26,12 +26,13 @@ fn a_new_chat_can_resolve_one_attached_deployment_or_offer_a_choice() {
     use crate::sessions::{RunState, Session, SessionIds};
     use crate::{composer::Prompt, context::ContextMention};
     let mut prompt = Prompt {
+        kubernetes_scope: None,
         text: "Review @queue-worker".into(),
         mode: "Ask",
-        model: "Atlas",
+        model: crate::fixtures::DEMO_MODELS[0].clone(),
         effort: None,
         context: vec![ContextMention {
-            item: FIXTURES[4],
+            item: FIXTURES[4].clone(),
             range: 7..20,
         }],
         skills: vec![],
@@ -43,7 +44,7 @@ fn a_new_chat_can_resolve_one_attached_deployment_or_offer_a_choice() {
     assert!(matches!(worker.turns[0].state, RunState::Reading));
     prompt.text.push_str(" and @checkout-api");
     prompt.context.push(ContextMention {
-        item: FIXTURES[0],
+        item: FIXTURES[0].clone(),
         range: 25..38,
     });
     let mut ambiguous = Session::empty(ids.allocate(), String::new());
