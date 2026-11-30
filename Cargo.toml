@@ -1,5 +1,6 @@
 [workspace]
 members = ["crates/agent", "crates/policy", "crates/genui", "crates/cli"]
+exclude = ["desktop"]
 resolver = "2"
 
 [workspace.package]
@@ -10,4 +11,3 @@ rust-version = "1.85"
 [workspace.dependencies]
 klyro-policy = { path = "crates/policy" }
 klyro-agent = { path = "crates/agent" }
-klyro-genui = { path = "crates/genui" }

@@ -1,29 +1,151 @@
 # Development status
 
-Current phase: **01 — Native desktop shell (GPUI Kit completion gate)**
-State: owner reports Phase 01 near completion in Codex's local checkout; unpushed and not independently verified.
-Active approved task: integrate GPUI Kit into the existing Phase 01 desktop shell, preserving completed work.
-Next action: in Codex's existing checkout, inspect git status/diffs and local phase evidence, safely integrate the latest main documentation, then execute the Phase 01 completion gate in docs/ROADMAP.md. Do not begin Phase 02.
+## Current handoff — Phase 01.1 awaits owner visual review
 
-## Remote versus local status
+2026-11-30 · `main` · Apple Silicon macOS. This checkpoint includes the Phase 00 baseline, both Cargo lockfiles, the native Phase 01 shell, the composer and context picker, the development watcher, and the Phase 01.1 design revisions. The implementation, tests and review frames are in Git. Model execution and infrastructure evidence are local fixtures.
 
-As of 2026-11-30, the owner reports the local Phase 01 implementation does not use GPUI Kit yet. The local code, commits, test results and screenshots have not been inspected from this remote session. The baseline below describes the last remotely visible implementation, not necessarily the current local checkout. Reconcile with local checkpoints before changing completion checkboxes; do not discard or overwrite more recent verified evidence.
+**Exact next action for the incoming agent:** Run `just dev`, click **New session**, send two short messages, then choose **Checkout rollout** inside that thread. Compare the expanded sidebar and collapsed rail, confirm both messages remain visible and check that the source opens in the evidence inspector. Record the owner's visual decision here. Phase 02 requires separate approval. [Two-message thread](reviews/design-excellence/revised-followup.png) · [Collapsed rail](reviews/design-excellence/revised-followup-rail.png) · [Selected sample](reviews/design-excellence/revised-followup-sample.png)
 
-## Baseline
+- The owner flagged a misaligned pencil and repeated missing-snapshot replies in fresh conversations. The revision uses the same Kit button for sidebar actions, aligns chat and composer, and keeps the sample choice in the active conversation. Moving the scrollbar overlay outside the content fixed a clipped first message. In the final Metal frames the pencil and message glyph centers are within 0.25 logical px in both sidebar modes.
+- Both locked offline test suites passed again at handoff, with four headless tests and ten desktop tests. The revision also passed formatting, strict Clippy and the optimized desktop build. Coverage includes the two-message flow at 1120 × 720 and 800 × 480. Linux, Windows and a full VoiceOver walkthrough remain unverified. [Design review](reviews/phase-01-design-excellence.md) · [Engineering audit and verification commands](reviews/phase-01-final-audit.md)
+- The shell and transcript live in `desktop/src/main.rs` and `desktop/src/session.rs`. Shared navigation and theme live in `desktop/src/ui.rs`. The regression is `new_chat_alignment_and_sample_selection` in `desktop/src/tests.rs`. On a fresh checkout, see the [skill setup](skills.md) and [desktop launch instructions](../README.md#desktop-development). The rebuild fallback restarts the process and clears its in-memory sessions.
+
+## Prior checkpoint — Phase 01.1 first visual review
+
+2026-11-30, main at b4ae923, local working tree uncommitted. Three design passes refined the native workspace, agent conversation and composer, context picker and evidence inspector. The final review includes fourteen final state captures and five intermediate frames.
+
+The native shaping probe confirmed both bundled typefaces. After the final accessibility change, the release tree added two tool buttons and their labels on expansion and removed all six nodes on collapse. Four headless tests, eight desktop tests, both strict Clippy runs, formatting checks and the release build passed. The native desktop was launched with the development command. The Impeccable launcher could not write its home cache, so the installed design references and existing project context supplied the review guidance. Cross-platform rendering and a full VoiceOver walkthrough remain unverified.
+
+**Exact next action:** Owner reviews Checkout rollout in the native app, opens its tool calls and Context picker, and compares the compact and light frames in the [design sprint review](reviews/phase-01-design-excellence.md). Record visual approval or request revisions here. Phase 02 awaits separate approval.
+
+## Prior checkpoint — Phase 01 final audit awaiting owner review
+
+2026-11-30, Apple Silicon macOS. Local main and fetched origin/main are at b4ae923. The existing Phase 00 and Phase 01 changes and the audit fixes remain uncommitted. Phase 02 awaits separate approval.
+
+- Read all nine requested project skills and checked their source records. Compared production controls to Kit 0.12.0 and the native shell to the original Klyro design export.
+- Fixed duplicate accessibility identities, field names and focus treatment. Verified the macOS tree, real picker search and tab roles, disabled Send, transcript text and inspector navigation. Migrated inspector tabs and properties to Kit controls.
+- Reviewed the baseline and two design iterations. Final native frames cover normal and minimum window sizes, picker, tooltip and light/dark appearances.
+- Verified an in-process 15 to 22 pt size patch with the same PID, editor, session and draft. A larger edit crashed its native child. The launcher detected the real crash and automatically opened the normal Klyro build under watchexec. The restart path loses volatile state.
+- Strict Clippy, formatting, four headless tests, six desktop interaction tests, both debug builds and the optimized desktop build passed. The ordinary release dependency graph excludes the development patch client.
+- Limits: Linux, Windows and a full VoiceOver walkthrough remain unverified. The transcript is in-memory and unvirtualized. The exact next action is owner review of the workspace, attachment picker and inspector in the running native preview.
+
+[Final engineering and design audit](reviews/phase-01-final-audit.md) · [Workspace](reviews/screenshots/after-workspace.png) · [Picker](reviews/screenshots/after-picker.png)
+
+## Prior checkpoint — contextual attachments ready for owner review
+
+Phase 01 remains at the review boundary. The native macOS app is running under DX with the shared ContextPicker and local fixture data. Open **Context** or type **@** in Checkout rollout, search and attach several references, then dismiss the picker to review the chips. This is the owner's next action.
+
+- Verified `just dev` on Apple Silicon and confirmed a live patch dylib in the original process after a render edit. The default Cargo dependency graph excludes Subsecond and DX client packages. Tested the watchexec fallback using the same launcher in an isolated Rust fixture: saving source rebuilt it and changed the child PID from 89947 to 89970.
+- Core and desktop formatting and strict Clippy passed. Four core tests and five desktop interaction tests passed offline. Desktop checks cover anchored geometry, mention and slash handling, search by source, category filtering, multi-selection, chip removal, empty results, mock failure/retry, Escape dismissal and the submitted references.
+- Reviewed [the native picker](screenshots/phase-01-context-picker.png) and [the 800 × 480 picker](screenshots/phase-01-context-picker-compact.png) after removing the duplicate selected marker and tightening row spacing. Each is an offscreen Metal frame of the production views.
+- Workflow instructions are in README.md. The simulator stores only reference metadata and keeps recents per session. Linux and Windows launch paths remain unverified. Changes are local and uncommitted on `main` at `b4ae923`.
+
+## Follow-up milestones
+
+Existing session-local composers and all previous uncommitted changes are present on main at b4ae923. The attachment and mention routes currently stage plain strings. Replace them with one searchable, multi-select Kit popover and metadata-only references; keep slash skills separate. The pinned gpui-pre 0.3.15 source already starts Subsecond for debug assertions and the hot-reload feature on supported hosts. Kit 0.12.0 does not forward that feature. Next action: compile the opt-in development feature, exercise the picker and verify the native dev launch paths.
+
+### Picker and development launch checkpoint
+
+The shared popover compiles. Both entry points use the same multi-select command list and pass only typed references to the simulated turn. The three existing desktop interaction tests pass with the updated mention flow. The desktop lockfile resolves GPUI's Subsecond and DX protocol dependencies at 0.7.10. Installed the checksum-verified matching CLI, just and watchexec locally. The first native DX build is underway. Next action: verify multi-select, failure recovery and chip removal, capture native picker frames and exercise an in-process patch.
+
+### Native preview checkpoint
+
+DX launched the native macOS bundle. A render edit in context_picker.rs produced a Subsecond patch in 2.97 s. PID 89501 remained connected to 127.0.0.1 and loaded the generated patch dylib in-process. The first Metal screenshots exposed a duplicate checkmark and overly tall rows. Kept the Kit selection marker, removed redundant padding and increased the compact list height. Next action: verify final captures, restart fallback, release dependency graph and both workspaces.
+
+## Prior checkpoint — Phase 01 ready for owner review
+
+The refined desktop is running on Apple Silicon macOS. Local `main` and fetched `origin/main` point to `b4ae923`. Phase 00 and 01 changes remain uncommitted. The next action is the owner's visual review of Checkout rollout, the composer and the inspector. Phase 02 requires separate approval.
+
+| Verified on 2026-11-30 | Evidence |
+| --- | --- |
+| Skill installation | The default project installer exited successfully. All seven installed core source records matched their pinned repository, commit and directory. All nine requested entry points and their Markdown-linked references exist locally. Emil also mentions an optional sibling `../choreograph/SKILL.md` in prose. The lockfile does not include it. This UI uses immediate state transitions. |
+| Core workspace | `cargo fmt --all`, Clippy with all targets and warnings denied, and all four workspace tests passed. The CLI returned the synthetic nine-of-ten result offline. |
+| Desktop package | `cargo fmt --manifest-path desktop/Cargo.toml`, locked offline Clippy with all targets and warnings denied, and all three desktop interaction tests passed. The final `cargo run --manifest-path desktop/Cargo.toml --locked --offline` launched the native app. |
+| Interaction coverage | Search and select Swift, confirm unavailable reasoning effort, navigate filtered mentions, attach a skill, compose a multiline turn, stop and switch sessions while the timer is pending. The original session, focus, scroll, retry and splitter checks pass. |
+| Visual review | Reviewed actual GPUI frames rendered offscreen with macOS Metal. The [workspace](screenshots/phase-01-workspace.png), [composer with attachment and suggestions](screenshots/phase-01-composer.png), [running state](screenshots/phase-01-running.png) and [800 × 480 layout](screenshots/phase-01-compact.png) use the production views. The [baseline](screenshots/klyro-phase-01-gpui-kit.png) remains available for comparison. |
+
+The attachment picker offers synthetic sample files. Providers, progress and context estimates are local fixtures. Linux, Windows, screen readers and a light appearance remain unverified. An earlier preview window may still be open alongside the final build to preserve its in-memory session.
+
+## Refinement milestones
+
+Fetched origin/main at b4ae923. The local Kit migration and earlier work are preserved. Reviewed the original Klyro design export, its wordmark, investigation workspace, sidebar and PromptInput, plus the pinned design skills. The baseline capture shows a note field, equally prominent headings, no visible tool trace and a static evidence column.
+
+Plan: keep the tested session and splitter behavior, bring the original brand into the sidebar, group the mock tool read with its finding, expose evidence details on demand and give each session a reusable Kit composer with its own draft, settings and staged context. Verify local execution, cancellation, menus, keyboard and narrow layout. Capture Metal frames, critique them and repeat before review. Next action: implement the composer and fixture-driven workspace.
+
+### Skill and baseline review
+
+Ran the default `python3 scripts/install-skills.py` successfully after inspecting its source and pinned upstream material. Verified the seven installed SOURCE.txt records against the lock file. Read the nine requested SKILL.md files from the project directory. The GPUI guides call for retained input state, native selectors and predictable keyboard dismissal. Impeccable and Taste favor a single reading order from question through evidence; the old shell gives its largest type to navigation. Unslop and Emil favor fewer boundaries, consistent icon size and immediate focus feedback; the old Send affordance competes with a full-width bright input ring. The Klyro skills require mock provenance, native rendering and interaction checks. Rust Best Practices favors a typed run state, borrowed fixtures and focused regression tests. Next action: implement and exercise those changes in the existing desktop package.
+
+### Implementation checkpoint
+
+The desktop shell now uses one retained AgentComposer per session. The Kit textarea, native searchable model select, capability-driven effort and mode selects, fixture pickers, removable context, send/stop and mock usage indicator are connected. The conversation renders local read, response and stopped states. The resource inspector has resource/event views; both trace rows open it. The first desktop interaction test passed with the new composer, including draft retention, retry, narrow-window scrolling and drag resizing. Next action: inspect native frames, refine geometry and add regression coverage for model capabilities, prompt completion and stop.
+
+### Native review and correction
+
+The first Metal frames exposed missing Lucide glyphs and a blank wordmark. Switched to Kit's full native asset catalog and waited for image decoding before capture. Removed the extra toolbar wrap, aligned suggestions to their labels, softened the focused editor outline and exposed individual replica states. The next frame showed the exported wordmark, attachment controls, resource menu and inspector at their intended sizes. A keyboard test caught Enter inserting a newline before mention confirmation and arrow keys moving the caret. The composer now handles GPUI input actions before the editor for an active completion, while Shift+Enter still inserts a newline. The model search and stop tests passed after the fix. Next action: capture the final build, verify both Cargo packages and leave the app available for owner review.
+
+## Prior Kit migration checkpoint
+
+**Phase 01 — Native desktop shell is ready for review.** The owner approved the GPUI Kit migration on 2026-11-30. Local `main` fast-forwarded from `a2c4542` to `b4ae923`. Both phases' uncommitted files and verification evidence were backed up before synchronization.
+
+**Next action.** Review the migrated desktop with `cargo run --manifest-path desktop/Cargo.toml --locked --offline` and review [ADR 0002](adr/0002-adopt-gpui-kit.md). Phase 02 awaits separate approval.
+
+The original shell already used gpui-component 0.5.1 for its composer, buttons and splitter. Now `gpui-kit` 0.12.0 is the desktop's direct dependency and owns bootstrap, the window root and icons. The shared UI layer maps the existing palette through `Theme::update`, including the primary button, focus ring and splitter. Views use Kit buttons, input, labels, alerts, scrollbars and resizable panels. Session rows use Kit buttons to preserve keyboard activation. The transcript and evidence still use GPUI layout. The ADR documents these choices and the resolved versions.
+
+| Check on Apple Silicon, macOS 26.5, Rust 1.100.1 | Result |
+| --- | --- |
+| `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` | Passed. All four headless unit tests passed. |
+| `cargo run --locked --offline -p klyro-cli` | Passed and reported nine of ten simulated workloads healthy. |
+| Desktop `cargo fmt -- --check` and `cargo clippy --all-targets --locked --offline -- -D warnings` | Passed using `--manifest-path desktop/Cargo.toml`. |
+| `cargo test --manifest-path desktop/Cargo.toml --locked --offline` | The GPUI interaction test passed. It verified Tab and Shift-Tab, shortcuts, note submission, splitter drag, wheel scrolling and scroll-to-bottom at the minimum window size, switching sessions, restoring a draft and loading/error recovery. |
+| `cargo tree --manifest-path desktop/Cargo.toml --locked --offline -e normal --depth 2` | Confirmed GPUI Kit as the direct dependency, with Base and Component 0.12.0 and GPUI Pre 0.3.15 below it. The root tree contains four local crates. |
+| `cargo run --manifest-path desktop/Cargo.toml --locked --offline` | Built and launched in a macOS graphical session. |
+
+The macOS Metal offscreen renderer produced screenshots from the migrated production views and default Kit assets. The [checkout investigation](screenshots/klyro-phase-01-gpui-kit.png) shows the Volt primary button and focus ring. The [worker error](screenshots/klyro-phase-01-gpui-kit-error.png) shows Kit's Alert and icon. Before-migration capture timed out in native app inspection, so only the owner-observed baseline and the after screenshots are available. Linux, Windows and screen reader behavior await verification. App-specific menus and dialogs are outside the existing shell.
+
+Phase 00 and 01 implementation, both lockfiles, documentation, ADRs and screenshots are local and uncommitted. The checked-out commit is `b4ae923`, tracking `origin/main`.
+
+## Verified local baseline — 2026-11-30
+
+| Command | Result on Apple Silicon, macOS 26.5, stable Rust/Cargo 1.100.1 |
+| --- | --- |
+| `cargo fmt --all` followed by `cargo fmt --all -- --check` | Passed after formatting agent, cli and genui. |
+| `cargo clippy --workspace --all-targets -- -D warnings` | Passed without warnings. |
+| `cargo test --workspace` | 4 passed, 0 failed. Covers the agent step budget, destructive tool denial, policy and malformed tables. |
+| `cargo generate-lockfile --offline` | Generated a v4 lockfile containing the four local crates. The README's locked Clippy and test commands also passed. |
+| `cargo run --locked --offline -p klyro-cli` | Exited 0. Requested `demo.cluster`, emitted `SIMULATED: 9/10 workloads healthy` and answered that one synthetic workload was unhealthy. |
+
+The first pass exposed two Cargo manifest warnings. All four package manifests now inherit the existing Rust 1.85 minimum. The unused CLI dependency on genui and its workspace dependency entry were removed. Genui remains an independent workspace member. README documents the toolchain, linker and launch commands.
+
+All changes are local and uncommitted: the lockfile, manifests, rustfmt changes and project documentation. Local verification covers Apple Silicon on the toolchain above. Rust 1.85 itself and Windows were untested. The Ubuntu run below covers the starting commit. Installer verification covers source inspection and list mode only.
+
+## Foundation inspection — 2026-11-30
+
+- On `main` at `a2c4542`, the initial `cargo fmt --all -- --check` exited 1 with formatting differences in agent, cli and genui. The checkout had no Cargo.lock.
+- Reviewed `skills.lock.json` and `scripts/install-skills.py`. The installer checks the fetched revision, skips existing destinations and copies skill folders with provenance. `python3 scripts/install-skills.py --list` exited 0 and listed 14 pinned sources. No packs were selected for installation.
+- `gh run list --repo yonigofman/klyro-harness --workflow ci.yml --limit 5` returned four successful runs, including the [Ubuntu run for the starting commit](https://github.com/yonigofman/klyro-harness/actions/runs/46457864070).
+
+## Inspection checkpoint — 2026-11-30
+
+- `git status --short --branch` showed a clean `main` at `a2c4542`, matching the local `origin/main` reference. Staged and unstaged diffs were empty before this checkpoint.
+- Inspected all four crates. The CLI uses a synthetic read-only tool, and the workspace contains four unit tests covering the step budget, destructive tool denial, the read-only policy and malformed table rows.
+- The Ubuntu CI workflow runs Clippy and workspace tests.
+
+## Headless baseline at Phase 00
 
 - Rust workspace contains agent, policy, genui and cli crates.
 - Synchronous offline agent demo and basic validation/policy tests exist.
-- GPUI desktop, real providers, Kubernetes and protocol adapters are not implemented.
+- At Phase 00, the implementation covered only the headless scaffold.
 - Four custom Klyro skills and Emil design engineering are tracked. Other upstream skill directories are pinned for local installation; installation has not been verified.
 - Design tokens are provisional. Original Claude export is not committed.
-- Build, lint and test results have not been independently verified in this handoff.
 
 ## Phase log
 
 | Phase | State | Evidence |
 | --- | --- | --- |
-| 00 | Reported progressed beyond | Local verification evidence pending sync |
-| 01 | Reported near completion; GPUI Kit gate open | Local implementation unpushed; migration and verification pending |
+| 00 | Baseline and lockfile committed | See verified local baseline above. |
+| 01 | Final audit submitted for owner review | Kit component inventory, seven native review frames, six desktop tests, accessibility inspection, state-preserving patch and restart fallback. |
+| 01.1 | Awaiting owner visual review | See the current handoff and revised native frames above. |
 | 02 | Planned | Pending |
 | 03 | Planned | Pending |
 | 04 | Planned | Pending |
@@ -44,3 +166,22 @@ As of 2026-11-30, the owner reports the local Phase 01 implementation does not u
 - Blockers and remaining work:
 - Exact next action / files to inspect:
 - Next proposed phase (if complete):
+
+### Phase 01 final audit in progress — 2026-11-30
+
+Audited the installed project skills and pinned sources, located the original design export, and captured native baseline frames in docs/reviews/screenshots. macOS accessibility inspection of a temporary instrumented desktop process exposed a duplicate node panic. The first hot-patch attempt lost that process before its edit and does not count as a successful patch. Next action: isolate the accessibility failure, repeat the live edit with retained draft, and revise and verify the inspector, typography and theme before owner review. Local implementation remains uncommitted.
+
+### Final audit milestone — native fixes and live patch evidence
+
+Moved inspector tabs and metadata to Kit TabBar and DescriptionList. Applied both original brand palettes, restored selector focus outlines, bounded the conversation measure and scoped the shared Kit Label identities. Repeating the macOS accessibility inspection on Worker restarts now exposes the active session, textarea with draft, and three selectors without a panic. The five pre-existing desktop tests passed after the migration.
+
+DX produced two distinct results. Patching copy in a large render path terminated the child with SIGSEGV and left the server running. A leaf RenderOnce edit from 15 to 22 pt painted the new heading in the same PID 20745, with editor EntityId(22v1), active Worker restarts session and identical draft. Next action: finish regression tests and screenshot review, verify the crash fallback and release build, then publish the component inventory.
+
+## Phase 01.1 — iteration log
+
+Pass 1 aligned the shell headers, added manual rail collapse, bundled the licensed brand fonts and moved the answer before its per-session tool disclosure. All six desktop interaction tests passed. Metal snapshots under reviews/design-excellence/pass1-* show both disclosure states. A native shape probe for “Rollout 503” resolved Instrument Sans (73.388 pt) and JetBrains Mono (92.4 pt) at size 14. Next action: integrate prompt controls and strengthen the resource inspection hierarchy, then review selected and narrow states.
+
+Phase 01.1 pass 2: the composer now owns both settings and actions inside one boundary. The inspector pairs readiness counts with discrete segments and a textual degraded state. All six desktop tests passed. The picker and two-chip frames showed the lower toolbar anchor covering the draft. Next action: re-anchor at the attachment row, handle zero sessions, distinguish running and completed turns, and verify all requested states in the final pass.
+
+
+Phase 01.1 pass 3: the upper picker anchor keeps the draft visible. Empty workspace creation and per-session disclosure retention now have regression tests. The light selected-tab rule uses the darker Volt ink. The release accessibility tree was checked before, during and after expanding the tool rows. Final verification and the exact next action are recorded in the current checkpoint above.

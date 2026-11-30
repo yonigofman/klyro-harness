@@ -4,12 +4,42 @@ An AI-native infrastructure workspace for DevOps engineers. Local-first Rust run
 
 ## Getting started
 
-Install stable Rust, then run:
+The headless workspace uses Rust 2024 and declares Rust 1.85 as its minimum. Use a stable Rust toolchain with Cargo, rustfmt and Clippy (see `rust-toolchain.toml`) and a system linker. On macOS, the Xcode Command Line Tools provide the linker. On Linux, use a C toolchain such as Ubuntu's `build-essential`.
 
-    cargo run -p klyro-cli
-    cargo test --workspace
+With the toolchain installed, run the baseline checks and demo from the repository root.
+
+    cargo fmt --all -- --check
+    cargo clippy --workspace --all-targets --locked -- -D warnings
+    cargo test --workspace --locked
+    cargo run --locked --offline -p klyro-cli
 
 The initial demo is offline and uses synthetic data. No credentials or cluster access are required.
+
+## Native desktop demo
+
+From a macOS graphical session on a Metal-capable Mac with Command Line Tools and stable Rust, launch the separate desktop workspace. The first build needs network access to fetch the locked dependencies. Subsequent launches can use `--offline`.
+
+    cargo run --manifest-path desktop/Cargo.toml --locked
+
+Open **Checkout rollout**, expand **2 recorded tool calls** and click `deployment.get` or `events.list` to inspect its local evidence. Drag the inspector divider to resize it. **Worker restarts** demonstrates error recovery with **Reload sample**. Click **New session** to start a conversation. Its first prompt becomes the title. Choose a recorded sample in the thread, type its workload name, or attach its deployment with @ to inspect the fixture in that session.
+
+The agent composer accepts multiline prompts. Enter sends, Shift+Enter inserts a line and Escape closes suggestions or stops a simulation from the editor. Type `@` for sample resources or `/` for skills and commands. The paperclip opens **Attach context** above the composer. Search all fixtures or choose Files, Resources, Logs or Metrics. Enter toggles a result and Escape returns to the draft. Recent selections stay within the session. Worker restarts includes a recoverable mock catalog read failure. Click a context chip to remove it. Search the mock model picker for **Swift** to try a model with fixed reasoning. Each session retains its draft, controls and conversation until the app closes.
+
+Tab and Shift-Tab navigate controls. On macOS, ⌘L focuses the prompt, ⇧⌘E toggles the inspector and ⌘N creates a session. Other platforms use Ctrl for those shortcuts. Ctrl+Page Up and Ctrl+Page Down switch sessions. The desktop uses Longbridge GPUI Kit 0.12.0. See the [workspace](docs/screenshots/phase-01-workspace.png) and [context picker](docs/screenshots/phase-01-context-picker.png).
+
+## Desktop development
+
+Run `just dev` from the repository root. It launches the native GPUI window and watches the desktop package. Open a session, leave a draft in the editor and change a size or spacing inside a small render component. A 15 to 22 pt inspector heading edit was verified on Apple Silicon with the same editor and process. Supported edits refresh in the same process and retain the draft, selection and session state. Changes to struct layout, initialization, dependencies or captured callbacks can require a restart.
+
+Install the local tools once. On macOS, use `brew install just watchexec` and install the official **dx 0.7.10** binary for your architecture on PATH. Cargo also supports `cargo install dioxus-cli --version '=0.7.10' --locked`. The picker, composer and renderer remain native Rust. [DX 0.7.10 releases](https://github.com/DioxusLabs/dioxus/releases/tag/v0.7.10)
+
+The development command runs the following from `desktop/`:
+
+    dx serve --addr 127.0.0.1 --hot-patch --platform desktop --renderer native --features hot-reload --bin klyro-desktop --locked --interactive false
+
+GPUI Kit 0.12.0 resolves gpui-pre 0.3.15. The backend includes the Subsecond render boundaries and dev-server client from Zed's GPUI hot reload work. The optional Cargo feature enables them on the existing backend. GPUI activates the client only with debug assertions on supported platforms. Ordinary builds and `cargo build --release --manifest-path desktop/Cargo.toml --locked` omit the feature and its dependencies. [Upstream implementation](https://github.com/zed-industries/zed/pull/65738)
+
+The launcher recognizes macOS, Linux and Windows POSIX shells (MSYS/MinGW). Only Apple Silicon macOS was exercised. DX 0.7.10 can also crash while loading a patch to a larger view. If the host or installed DX version is unsupported, DX exits with an error, or its log reports a native child crash, the launcher uses watchexec to rebuild and restart on changes to Rust sources, assets, the manifest or the lockfile. Use `just dev-watch` directly when an edit requires a fresh process. A restart clears in-memory sessions. Ctrl+C stops the active development command. Both recipes also run directly through `scripts/dev.sh` and `scripts/dev.sh --watch`.
 
 ## Architecture
 
@@ -17,9 +47,9 @@ The initial demo is offline and uses synthetic data. No credentials or cluster a
 - policy: read-only default; mutations are blocked until trusted approval infrastructure exists
 - genui: typed presentation contract independent of the renderer
 - cli: executable demo
-- desktop: planned GPUI client; see docs/architecture.md
+- desktop: offline native session shell with GPUI Kit
 
-Read AGENTS.md before implementing features. The first milestone is a read-only Kubernetes investigation with a native UI. No real provider, GPUI renderer or Kubernetes adapter is implemented yet.
+Read AGENTS.md before implementing features. A read-only Kubernetes investigation with a native UI is the MVP target. The current desktop reads its evidence from local fixtures.
 
 ## Coding agent skills
 
@@ -30,6 +60,6 @@ The repository includes custom skills plus a pinned third-party skill pack. See 
 
 ## Development handoff
 
-Start with [Coding agent handoff](docs/AGENT_HANDOFF.md), [product brief](docs/PRODUCT.md), [roadmap](docs/ROADMAP.md) and [current status](docs/STATUS.md). Phase 00 is next.
+Start with [Coding agent handoff](docs/AGENT_HANDOFF.md), [product brief](docs/PRODUCT.md), [roadmap](docs/ROADMAP.md) and [current status](docs/STATUS.md).
 
 Use Codex, Claude Code or another coding agent with repository access. Resume from docs/STATUS.md and the current Git working tree; no vendor-specific conversation history is required.

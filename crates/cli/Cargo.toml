@@ -2,8 +2,8 @@
 name = "klyro-cli"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
 
 [dependencies]
 klyro-agent.workspace = true
 klyro-policy.workspace = true
-klyro-genui.workspace = true

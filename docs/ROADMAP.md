@@ -1,22 +1,23 @@
 # Klyro implementation roadmap
 
-Status: owner reports Phase 01 near completion locally; remote implementation and check results remain unverified. Phase 01 GPUI Kit adoption is the current completion gate. See docs/STATUS.md. Only phases 00–05 are the MVP. Later phases require explicit review. This document supersedes the older milestone ordering in docs/architecture.md.
+Phase 01.1 is awaiting owner review of the revised New session action and populated new conversation on Apple Silicon. The [design sprint review](reviews/phase-01-design-excellence.md) is the current checkpoint. The [final engineering and design audit](reviews/phase-01-final-audit.md) records native screenshots, interaction results, the successful in-process patch and an observed patch failure with restart recovery. See [development status](STATUS.md). Only phases 00–05 are the MVP. Later phases require explicit review. This document supersedes the older milestone ordering in docs/architecture.md.
 
 ## Phase 00 — Foundation validation
 
 **Goal:** Establish a reproducible baseline before feature work.
 
 ### Deliverables
-- [ ] Inspect workspace, current source, Git status and CI. Run formatting, Clippy and tests; fix baseline issues without unrelated refactors.
-- [ ] Commit Cargo.lock for the executable workspace; document toolchain and platform prerequisites.
-- [ ] Inspect skills.lock.json and installer. Review selected upstream skill contents before optional installation; no upstream script execution.
-- [ ] Check existing CI runs if available; record actual commands and results.
+- [x] Inspect workspace, current source, Git status and CI. Run formatting, Clippy and tests and fix baseline issues.
+- [x] Generate Cargo.lock for the executable workspace and document toolchain and platform prerequisites.
+- [x] Commit Cargo.lock with the reviewed Phase 00 changes.
+- [x] Inspect skills.lock.json and installer. Verified list mode. Optional installation and associated upstream review were deferred.
+- [x] Check existing CI runs and record actual commands and results.
 
 ### Acceptance criteria
-- [ ] cargo fmt --all -- --check passes
-- [ ] cargo clippy --workspace --all-targets -- -D warnings passes
-- [ ] cargo test --workspace passes; offline CLI runs
-- [ ] Known blockers and platform limitations recorded
+- [x] cargo fmt --all -- --check passes
+- [x] cargo clippy --workspace --all-targets -- -D warnings passes
+- [x] cargo test --workspace passes and offline CLI runs
+- [x] Known blockers and platform limitations recorded
 
 **Out of scope:** Do not add GPUI, live providers or cluster access yet.
 
@@ -25,30 +26,41 @@ Status: owner reports Phase 01 near completion locally; remote implementation an
 **Goal:** Build a convincing offline native Klyro application.
 
 ### Deliverables
-- [ ] Inspect current GPUI Kit (Longbridge gpui-kit) and GPUI upstream APIs; select compatible pinned revisions and document the dependency decision. gpui-component is the required default, not merely an option.
-- [ ] Add desktop and shared klyro-ui/theme modules (or equivalent existing shared module); map Klyro tokens to GPUI Kit's actual theme APIs, preserve core workspace portability and document platform build dependencies.
-- [ ] Implement compact workspace shell: session sidebar, conversation area, context/connection indicator, composer, resizable optional surface panel; keyboard focus and shortcuts.
-- [ ] Use DESIGN.md provisional tokens. Include synthetic session/event fixtures, loading/empty/error states and native screenshots when available.
+- [x] Inspect current GPUI Kit (Longbridge gpui-kit) and GPUI upstream APIs; select compatible pinned revisions and document the dependency decision. gpui-component is the required default, not merely an option.
+- [x] Add desktop and shared klyro-ui/theme modules (or equivalent existing shared module); map Klyro tokens to GPUI Kit's actual theme APIs, preserve core workspace portability and document platform build dependencies.
+- [x] Implement compact workspace shell: session sidebar, conversation area, context/connection indicator, composer, resizable optional surface panel; keyboard focus and shortcuts.
+- [x] Use DESIGN.md provisional tokens. Include synthetic session/event fixtures, loading/empty/error states and native screenshots when available.
 
 ### Acceptance criteria
-- [ ] Documented desktop launch command works on at least one supported platform or exact blocker recorded
-- [ ] Headless core tests remain independent of GUI system dependencies
-- [ ] Keyboard navigation and resizing verified; mock data clearly labeled
-- [ ] Static components share semantic tokens; no webview or arbitrary model styling
+- [x] Documented desktop launch command works on at least one supported platform or exact blocker recorded
+- [x] Headless core tests remain independent of GUI system dependencies
+- [x] Keyboard navigation and resizing verified; mock data clearly labeled
+- [x] Static components share semantic tokens; no webview or arbitrary model styling
 
 ### Phase 01 completion gate — GPUI Kit adoption
 
 Owner-approved follow-up to the existing unpushed desktop implementation. Do not restart the shell from scratch.
 
-- [ ] Reconcile local work and latest main documentation; inspect existing Cargo manifests, lockfile, theme and views. Inventory custom standard controls and existing working behavior.
-- [ ] Read the pinned GPUI Kit coding/design skills and current upstream component examples. Choose compatible GPUI/GPUI Kit dependencies and record exact resolved revisions and platform constraints.
-- [ ] Initialize the component library using its actual APIs and map existing Klyro semantic tokens to its theme; centralize wrappers and theme in the shared UI layer.
-- [ ] Replace hand-built standard widgets incrementally with actual gpui-component controls where equivalents exist (composer inputs, buttons, menus/dropdowns, dialogs, lists/tables, scroll areas, resizable panels as applicable). Preserve layout, session behavior, keyboard focus, shortcuts, accessibility and loading/error/empty states.
-- [ ] Keep custom domain-specific views and raw GPUI only where justified; document exceptions and why gpui-component or gpui-base cannot meet the requirement.
-- [ ] Verify formatting, lint, headless tests and desktop build/launch; compare before/after native screenshots where possible and test resizing, focus, input, menus and scrolling. Record exact blockers if GUI checks cannot run.
-- [ ] Confirm actual library usage in source, not just a Cargo dependency or theme declaration. Update STATUS.md with migrated components, remaining exceptions and evidence. Obtain review before Phase 02.
+- [x] Reconcile local work and latest main documentation; inspect existing Cargo manifests, lockfile, theme and views. Inventory custom standard controls and existing working behavior.
+- [x] Read the pinned GPUI Kit coding/design skills and current upstream component examples. Choose compatible GPUI/GPUI Kit dependencies and record exact resolved revisions and platform constraints.
+- [x] Initialize the component library using its actual APIs and map existing Klyro semantic tokens to its theme; centralize wrappers and theme in the shared UI layer.
+- [x] Replace hand-built standard widgets incrementally with actual gpui-component controls where equivalents exist (composer inputs, buttons, menus/dropdowns, dialogs, lists/tables, scroll areas, resizable panels as applicable). Preserve layout, session behavior, keyboard focus, shortcuts, accessibility and loading/error/empty states.
+- [x] Keep custom domain-specific views and raw GPUI only where justified; document exceptions and why gpui-component or gpui-base cannot meet the requirement.
+- [x] Verify formatting, lint, headless tests and desktop build/launch; compare before/after native screenshots where possible and test resizing, focus, input, menus and scrolling. Record exact blockers if GUI checks cannot run.
+- [x] Confirm library usage in source and record migrated components, exceptions and evidence in STATUS.md.
+- [x] Refine Phase 01 against the original design reference and installed core skills. Verify the reusable multiline composer, local model capabilities, context pickers, simulated send/stop, trace and interactive inspector. Review native workspace, composer and compact screenshots after iteration.
+- [x] Verify the shared mock context picker, typed attachments, keyboard multi-selection and native review screenshots. Validate the opt-in GPUI hot-reload workflow and restart fallback.
+- [x] Complete the final Apple Silicon engineering and design audit, migrate inspector controls, verify native accessibility identities and keyboard flows, and compare both appearances and minimum size. Document development-only patch limits and restart evidence.
+- [ ] Obtain owner review of the refined shell before Phase 02.
 
 **Out of scope:** No real model, Kubernetes, terminal execution or final protocol commitment. If original design export is absent, do not invent exact brand assets.
+
+## Phase 01.1 — Design excellence
+
+- [x] Research native workspace, command picker, agent and infrastructure inspection references. Reconcile the original Klyro export with the shared theme.
+- [x] Ship the two licensed brand fonts, verify native shaping, refine the shell, transcript, composer, picker and inspector, and retain the offline Kit architecture.
+- [x] Review three visual passes, both appearances, the minimum window and the complete fixture-state gallery. Verify the desktop interactions, native disclosure accessibility, release build and headless boundary.
+- [ ] Owner reviews the running native shell and records visual approval. Phase 02 requires separate authorization.
 
 ## Phase 02 — Agent harness
 

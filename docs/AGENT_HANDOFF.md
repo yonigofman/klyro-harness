@@ -36,6 +36,6 @@ Read AGENTS.md, docs/AGENT_HANDOFF.md, docs/STATUS.md and docs/ROADMAP.md. Inspe
 
 A phase is complete only when every applicable acceptance criterion has evidence, remaining blockers are recorded, tests pass or limitations are explicitly accepted, and the next phase has not been silently started.
 
-## Current owner-approved correction (2026-11-30)
+## Current handoff
 
-Phase 01 is reportedly near completion locally but lacks GPUI Kit. The next task is the Phase 01 GPUI Kit adoption gate, not a restart or Phase 02. Fetch the latest main and inspect divergence from the existing local branch/worktree. Preserve uncommitted work and local test evidence; merge/rebase only when explicitly authorized, resolving documentation conflicts by combining the new requirement with actual local progress. Do not force-push, reset hard, or overwrite local status blindly. Reuse the existing shell and migrate standard widgets to GPUI Kit incrementally. Record tests and exceptions, then stop for review.
+Phase 01.1 is awaiting the owner's visual review of the revised new-conversation flow. Start at the [current checkpoint](STATUS.md#current-handoff--phase-011-awaits-owner-visual-review) for the exact interaction, test results and screenshot comparisons. GPUI Kit adoption, the Agent Composer, the context picker and the hot-reload workflow are implemented. Preserve these when addressing review feedback. Phase 02 requires separate owner approval.

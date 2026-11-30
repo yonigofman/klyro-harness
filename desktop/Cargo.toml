@@ -1,0 +1,22 @@
+[package]
+name = "klyro-desktop"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[features]
+# GPUI Kit 0.12 does not forward this feature. Cargo unifies the backend
+# below with the exact gpui-pre crate already selected by the Kit.
+hot-reload = ["dep:gpui-pre", "gpui-pre/hot-reload"]
+
+[dependencies]
+gpui-pre = { version = "=0.3.15", optional = true, default-features = false }
+gpui-kit = { version = "=0.12.0", default-features = false, features = ["gpui-pre", "component", "assets", "x11"] }
+
+[profile.dev]
+debug = 0
+
+[dev-dependencies]
+gpui-kit = { version = "=0.12.0", features = ["test-support"], default-features = false }

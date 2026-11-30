@@ -60,7 +60,10 @@ mod tests {
     struct AlwaysCall;
     impl Provider for AlwaysCall {
         fn next(&mut self, _: &[Event]) -> Result<Step, String> {
-            Ok(Step::Call { name: "unknown".into(), input: String::new() })
+            Ok(Step::Call {
+                name: "unknown".into(),
+                input: String::new(),
+            })
         }
     }
 
@@ -73,7 +76,10 @@ mod tests {
     impl Provider for FinishAfterDenial {
         fn next(&mut self, history: &[Event]) -> Result<Step, String> {
             if history.len() == 1 {
-                Ok(Step::Call { name: "delete".into(), input: String::new() })
+                Ok(Step::Call {
+                    name: "delete".into(),
+                    input: String::new(),
+                })
             } else {
                 assert!(matches!(history.last(), Some(Event::ToolDenied(_))));
                 Ok(Step::Finish("blocked".into()))
@@ -83,9 +89,15 @@ mod tests {
 
     struct Delete;
     impl Tool for Delete {
-        fn name(&self) -> &str { "delete" }
-        fn risk(&self) -> Risk { Risk::Destructive }
-        fn execute(&self, _: &str) -> Result<String, String> { panic!("must not execute") }
+        fn name(&self) -> &str {
+            "delete"
+        }
+        fn risk(&self) -> Risk {
+            Risk::Destructive
+        }
+        fn execute(&self, _: &str) -> Result<String, String> {
+            panic!("must not execute")
+        }
     }
 
     #[test]
