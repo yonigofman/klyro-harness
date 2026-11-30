@@ -13,13 +13,14 @@ mod generated;
 #[cfg(any(test, feature = "capture"))]
 pub(crate) use generated::ReplicaIntent;
 mod inspector;
+mod kubernetes;
 mod layout;
 mod palette;
 mod sidebar;
 mod transcript;
 
 use crate::actions::FocusComposer;
-use crate::composer::{AgentComposer, ComposerEvent, SAMPLE_MODELS};
+use crate::composer::{AgentComposer, ComposerEvent};
 use crate::prefs;
 use crate::sessions::{
     MetadataWriter, RunState, Session, SessionId, SessionIds, SessionStore, State,
@@ -43,6 +44,8 @@ struct Rename {
 pub struct Workspace {
     store: SessionStore,
     runs: HashMap<SessionId, CancellationToken>,
+    cluster_panels: HashMap<SessionId, Entity<kubernetes::KubernetesPanel>>,
+    show_kubernetes: bool,
     metadata: Option<MetadataWriter>,
     /// One composer per session, in the store's order. A composer keeps its
     /// session's unsent draft and local model settings while another session
@@ -86,6 +89,11 @@ impl Workspace {
             let mut ids = SessionIds::default();
             let sessions = if empty {
                 vec![]
+            } else if !cx.global::<crate::providers::LaunchProvider>().0.is_demo() {
+                vec![crate::sessions::Session::empty(
+                    ids.allocate(),
+                    "New session".into(),
+                )]
             } else {
                 crate::fixtures::sessions(&mut ids)
             };
@@ -118,6 +126,8 @@ impl Workspace {
         Self {
             composers,
             runs: HashMap::new(),
+            cluster_panels: HashMap::new(),
+            show_kubernetes: false,
             metadata: None,
             rail: prefs::get(cx).sidebar_collapsed(),
             show_evidence: prefs::get(cx).inspector_visible(),
@@ -133,6 +143,48 @@ impl Workspace {
             sidebar_scroll: ScrollHandle::new(),
             brand: Brand::new(),
         }
+    }
+
+    fn open_cluster_panel(
+        &mut self,
+        session: SessionId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.cluster_panels.entry(session).or_insert_with(|| {
+            let panel = cx.new(|cx| kubernetes::KubernetesPanel::new(window, cx));
+            cx.observe(&panel, |_, _, cx| cx.notify()).detach();
+            panel
+        });
+    }
+
+    fn focus_cluster_panel(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let id = self.active_session().id;
+        self.open_cluster_panel(id, window, cx);
+        if let Some(panel) = self.cluster_panels.get(&id) {
+            panel.update(cx, |panel, cx| panel.focus(window, cx));
+        }
+    }
+
+    pub(crate) fn toggle_kubernetes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_kubernetes = !self.show_kubernetes;
+        if self.show_kubernetes {
+            self.focus_cluster_panel(window, cx);
+        } else {
+            self.focus_composer(&FocusComposer, window, cx);
+        }
+        cx.notify();
+    }
+
+    #[cfg(feature = "capture")]
+    pub(crate) fn preview_kubernetes(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let id = self.active_session().id;
+        self.show_kubernetes = true;
+        self.open_cluster_panel(id, window, cx);
+        if let Some(panel) = self.cluster_panels.get(&id) {
+            panel.update(cx, |panel, cx| panel.preview(cx));
+        }
+        cx.notify();
     }
 
     /// The session collection, for tests and for surfaces that only read it.
@@ -153,8 +205,8 @@ impl Workspace {
         let prompt = crate::composer::Prompt {
             text: text.to_owned(),
             mode: crate::composer::DEFAULT_MODE,
-            model: "Atlas",
-            effort: Some("Medium"),
+            model: crate::fixtures::DEMO_MODELS[0].clone(),
+            effort: Some("Medium".into()),
             context: vec![],
             skills: vec![],
         };
@@ -225,7 +277,7 @@ impl Workspace {
         self.store.active_id()
     }
 
-    /// Wires one session's composer to the fixture-backed runtime. The closure
+    /// Wires one session's composer to its selected provider. The closure
     /// resolves its session by identity, because pinning and deletion change
     /// the row order.
     fn make_composer(
@@ -234,8 +286,8 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Entity<AgentComposer> {
-        let composer =
-            cx.new(|cx| AgentComposer::new(SAMPLE_MODELS, catalog_unavailable, window, cx));
+        let provider = cx.global::<crate::providers::LaunchProvider>().0;
+        let composer = cx.new(|cx| AgentComposer::new(provider, catalog_unavailable, window, cx));
         cx.subscribe_in(
             &composer,
             window,
@@ -255,7 +307,29 @@ impl Workspace {
                         };
                         let title = entry.title.clone();
                         let named = entry.turn_count == 1 && !entry.show_opening;
-                        let fixture = entry.sample_answer(prompt.mode);
+                        let source = match prompt.model.provider {
+                            crate::providers::Provider::Demo => entry
+                                .sample_answer(prompt.mode)
+                                .map(execution::Source::Fixture),
+                            crate::providers::Provider::ChatGpt => {
+                                crate::providers::Account::backend(cx).map(|backend| {
+                                    execution::Source::Subscription(Box::new(backend.provider(
+                                        &prompt.model.info.model,
+                                        prompt.effort.as_deref(),
+                                    )))
+                                })
+                            }
+                        };
+                        if !prompt.model.provider.is_demo() && source.is_none() {
+                            entry.turns[turn].state = RunState::Failed;
+                            entry.turns[turn].answer =
+                                Some(klyro_agent::Failure::SignIn.to_string());
+                        }
+                        let question = if !prompt.model.provider.is_demo() {
+                            execution::chat_input(&entry.turns[..turn], prompt)
+                        } else {
+                            prompt.text.clone()
+                        };
                         this.save_metadata();
                         if named && active {
                             window.set_window_title(&format!("{title} · Klyro"));
@@ -263,8 +337,8 @@ impl Workspace {
                         if active {
                             this.scroll.scroll_to_bottom();
                         }
-                        if let Some(fixture) = fixture {
-                            this.start_run(session, turn, run_id, prompt.text.clone(), fixture, cx);
+                        if let Some(source) = source {
+                            this.start_run(session, turn, run_id, question, source, cx);
                         } else {
                             composer.update(cx, |composer, cx| {
                                 composer.running = false;
@@ -272,6 +346,7 @@ impl Workspace {
                             });
                         }
                     }
+                    ComposerEvent::ProviderChanged => {}
                     ComposerEvent::Stop => {
                         this.cancel_run(session);
                         if let Some(turn) = this
@@ -307,7 +382,11 @@ impl Workspace {
         self.events_tab = false;
         self.scroll = ScrollHandle::new();
         self.previous_scroll_max = Default::default();
-        self.focus_composer(&FocusComposer, window, cx);
+        if self.show_kubernetes {
+            self.focus_cluster_panel(window, cx);
+        } else {
+            self.focus_composer(&FocusComposer, window, cx);
+        }
         cx.notify();
     }
 
@@ -328,6 +407,10 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.show_kubernetes {
+            self.show_kubernetes = false;
+            cx.notify();
+        }
         if let Some(composer) = self.composers.get(self.store.active_index()) {
             composer.update(cx, |composer, cx| composer.focus(window, cx));
         }

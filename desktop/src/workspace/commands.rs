@@ -187,6 +187,7 @@ impl Workspace {
             })
             .flatten();
         self.cancel_run(session);
+        self.cluster_panels.remove(&session);
         self.store.remove(session);
         self.composers.remove(index);
         if self.rename.as_ref().is_some_and(|r| r.session == session) {

@@ -63,6 +63,11 @@ impl Workspace {
     /// collapsed by hand.
     fn header(&self, wide: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let has_snapshot = self.has_snapshot();
+        let scope = self
+            .cluster_panels
+            .get(&self.active_session().id)
+            .and_then(|panel| panel.read(cx).scope())
+            .map(|scope| format!("{} / {}", scope.context, scope.namespace));
         h_flex()
             .px_4()
             .h(px(ui::HEADER_HEIGHT))
@@ -109,6 +114,28 @@ impl Workspace {
                             })),
                     )
                     .child(
+                        Button::new("show-kubernetes")
+                            .debug_selector(|| "show-kubernetes".into())
+                            .small()
+                            .ghost()
+                            .selected(self.show_kubernetes)
+                            .icon(Glyph::Network)
+                            .accessibility_label("Kubernetes evidence")
+                            .tooltip(
+                                scope
+                                    .clone()
+                                    .unwrap_or_else(|| "Kubernetes evidence".into()),
+                            )
+                            .when(scope.is_some(), |button| {
+                                button
+                                    .max_w(px(if wide { 220. } else { 132. }))
+                                    .child(div().truncate().child(scope.unwrap_or_default()))
+                            })
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.toggle_kubernetes(window, cx);
+                            })),
+                    )
+                    .child(
                         Button::new("theme")
                             .ghost()
                             .small()
@@ -145,14 +172,17 @@ impl Render for Workspace {
         }
         let wide = window.viewport_size().width >= px(ui::COMPACT_BREAKPOINT);
         let compact = self.rail || !wide;
-        let center = self.conversation(cx);
-        let has_snapshot = self.has_snapshot();
-        let body = if self.show_evidence && has_snapshot {
+        let body = if self.show_kubernetes {
+            div()
+                .size_full()
+                .children(self.cluster_panels.get(&self.active_session().id).cloned())
+                .into_any_element()
+        } else if self.show_evidence && self.has_snapshot() {
             h_resizable("investigation-split")
                 .child(
                     resizable_panel()
                         .size_range(px(340.)..px(4000.))
-                        .child(center),
+                        .child(self.conversation(cx)),
                 )
                 .child(
                     resizable_panel()
@@ -162,7 +192,7 @@ impl Render for Workspace {
                 )
                 .into_any_element()
         } else {
-            center.into_any_element()
+            self.conversation(cx).into_any_element()
         };
         h_flex()
             .size_full()

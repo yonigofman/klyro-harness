@@ -104,25 +104,32 @@ The desktop streams deterministic fixture runs. The CLI’s opt-in Ollama transp
 - [x] Offline mock investigation renders interactive native surface
 - [x] No generated scripts, shell commands or arbitrary styling
 
-**Owner review** · In Checkout rollout, send a prompt and select the unready replica to inspect its recorded pod evidence. The four-node catalog and both appearances are documented in the [adapter decision](adr/0005-native-result-surfaces.md), [dark capture](reviews/phase-03/replica-inspector.png) and [light capture](reviews/phase-03/replica-inspector-light.png). Phase 04 awaits owner authorization.
+**Owner review** · In Checkout rollout, send a prompt and select the unready replica to inspect its recorded pod evidence. The four-node catalog and both appearances are documented in the [adapter decision](adr/0005-native-result-surfaces.md), [dark capture](reviews/phase-03/replica-inspector.png) and [light capture](reviews/phase-03/replica-inspector-light.png). The owner subsequently approved Phase 04.
 
 **Out of scope:** No broad component catalog or production mutation controls yet.
+
+### Owner-authorized follow-up — ChatGPT subscription
+
+The native composer supports browser sign-in, account-discovered models and reasoning options, and temporary ChatGPT threads. The owner can attach selected synthetic context using the existing picker. Review the account-backed run separately from the offline Phase 03 interactive results. [Subscription decision and verification](adr/0006-chatgpt-subscription.md)
 
 ## Phase 04 — Read-only Kubernetes
 
 **Goal:** Connect to real cluster state with explicit scope.
 
 ### Deliverables
-- [ ] Evaluate kube-rs and pinned compatible versions; implement kubeconfig context/namespace selection and explicit connection.
-- [ ] Read namespaces, workloads, pods, events and bounded logs through typed tools; redact sensitive fields and exclude Secret bodies.
-- [ ] Use scoped permissions, watch cancellation, rate/output limits, and clear source/time metadata. Never implicitly connect to production.
-- [ ] Test with mock API or disposable local kind cluster; document minimum RBAC and fixture setup.
+- [x] Evaluate kube-rs and pinned compatible versions; implement kubeconfig context/namespace selection and explicit connection.
+- [x] Read namespaces, workloads, pods, events and bounded logs through typed tools; redact sensitive fields and exclude Secret bodies.
+- [x] Use scoped permissions, watch cancellation, rate/output limits, and clear source/time metadata. Never implicitly connect to production.
+- [x] Test with mock API or disposable local kind cluster; document minimum RBAC and fixture setup.
+- [x] Add the owner-requested TopologyMap, DeploymentHealth, PodGrid and ResourceCard from the Klyro design reference. Bind all four to scoped observations and support an offline preview.
 
 ### Acceptance criteria
-- [ ] No Kubernetes write API exposed; tests verify policy denial
-- [ ] Context and namespace visible in every investigation
-- [ ] Unavailable/forbidden resources and disconnect handled
-- [ ] Fixture tests offline; optional local cluster smoke test documented
+- [x] No Kubernetes write API exposed; tests verify policy denial
+- [x] Context and namespace visible in every investigation
+- [x] Unavailable/forbidden resources and disconnect handled
+- [x] Fixture tests offline; optional local cluster smoke test documented
+
+**Owner review** · Open **Kubernetes evidence** in a session and choose **Preview recorded rollout**. Compare the four views in the [Phase 04 review](reviews/phase-04/README.md). The optional kind smoke test is documented there. Phase 05 awaits approval.
 
 **Out of scope:** No cloud credentials, exec, port-forward, write APIs or real production testing.
 

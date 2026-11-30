@@ -6,6 +6,47 @@ use klyro_agent::{
     run,
 };
 
+pub(super) enum Source {
+    Fixture(&'static str),
+    Subscription(Box<dyn klyro_agent::Provider>),
+}
+
+/// Only successful ChatGPT exchanges from this session are eligible for replay.
+pub(super) fn chat_input(
+    prior: &[crate::sessions::Turn],
+    prompt: &crate::composer::Prompt,
+) -> String {
+    let mut messages = Vec::new();
+    let mut remaining = 12 * 1024;
+    for turn in prior
+        .iter()
+        .rev()
+        .filter(|turn| !turn.prompt.model.provider.is_demo() && turn.state == RunState::Complete)
+        .take(6)
+    {
+        let Some(answer) = turn.answer.as_deref() else {
+            continue;
+        };
+        let size = answer.len() + turn.prompt.text.len();
+        if size > remaining {
+            break;
+        }
+        remaining -= size;
+        messages.push(serde_json::json!({"user":turn.prompt.text,"assistant":answer}));
+    }
+    let context = crate::fixtures::selected_context(&prompt.context);
+    if messages.is_empty() && context.is_empty() {
+        return prompt.text.clone();
+    }
+    messages.reverse();
+    serde_json::json!({
+        "previous_exchanges": messages,
+        "current_user_message": prompt.text,
+        "selected_context": context
+    })
+    .to_string()
+}
+
 impl Workspace {
     pub(super) fn cancel_run(&mut self, session: SessionId) {
         if let Some(cancel) = self.runs.remove(&session) {
@@ -19,7 +60,7 @@ impl Workspace {
         turn: usize,
         id: RunId,
         question: String,
-        fixture: &'static str,
+        source: Source,
         cx: &mut Context<Self>,
     ) {
         let show_replicas = self
@@ -32,16 +73,34 @@ impl Workspace {
         self.runs.insert(session, cancel.clone());
         let timer = cx.background_executor().clone();
         cx.spawn(async move |workspace, cx| {
-            let mut provider = FixtureProvider::new(move |duration| timer.timer(duration))
-                .with_replica_surface(show_replicas);
+            let tool;
+            let mut provider: Box<dyn klyro_agent::Provider>;
+            let tools: Vec<&dyn klyro_agent::Tool>;
+            let mut limits = Limits::default();
+            match source {
+                Source::Fixture(fixture) => {
+                    provider = Box::new(
+                        FixtureProvider::new(move |duration| timer.timer(duration))
+                            .with_replica_surface(show_replicas),
+                    );
+                    tool = FixtureTool(fixture);
+                    tools = vec![&tool];
+                }
+                Source::Subscription(subscription) => {
+                    provider = subscription;
+                    tools = vec![];
+                    limits.steps = 2048;
+                    limits.duration = std::time::Duration::from_secs(120);
+                }
+            }
             let _ = run(
                 Request {
                     id,
                     question: &question,
                 },
-                &mut provider,
-                &[&FixtureTool(fixture)],
-                Limits::default(),
+                provider.as_mut(),
+                &tools,
+                limits,
                 &cancel,
                 |event| {
                     let _ = workspace.update(cx, |this, cx| {
@@ -76,7 +135,14 @@ impl Workspace {
                                     Ok(()) => RunState::Complete,
                                     Err(Failure::Cancelled) => RunState::Stopped,
                                     Err(error) => {
-                                        entry.answer = Some(error.to_string());
+                                        if error == Failure::SignIn {
+                                            crate::providers::Account::expired(cx);
+                                        }
+                                        let answer = entry.answer.get_or_insert_default();
+                                        if !answer.is_empty() {
+                                            answer.push_str("\n\n");
+                                        }
+                                        answer.push_str(&error.to_string());
                                         RunState::Failed
                                     }
                                 };

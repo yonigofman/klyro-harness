@@ -64,7 +64,7 @@ fn searchable_model_controls_reasoning_capabilities(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("enter");
     cx.update(|_, cx| {
         let prompt = &workspace.read(cx).sessions().all()[0].turns[0].prompt;
-        assert_eq!(prompt.model, "Swift");
+        assert_eq!(prompt.model.info.display_name, "Swift");
         assert_eq!(prompt.effort, None);
     });
 }
@@ -215,7 +215,7 @@ fn prompt_settings_focus_and_execution(cx: &mut TestAppContext) {
         let turns = &workspace.read(cx).sessions().all()[0].turns;
         assert_eq!(turns.len(), 1);
         assert_eq!(turns[0].prompt.mode, "Plan");
-        assert_eq!(turns[0].prompt.effort, Some("High"));
+        assert_eq!(turns[0].prompt.effort.as_deref(), Some("High"));
         assert!(matches!(turns[0].state, RunState::Reading));
     });
     cx.executor().advance_clock(Duration::from_millis(900));
@@ -445,4 +445,129 @@ fn horizontal_arrows_switch_picker_types_and_keep_the_query(cx: &mut TestAppCont
         );
         assert!(draft.text.ends_with("abc"));
     });
+}
+
+#[cfg(unix)]
+#[gpui_kit::test]
+fn chatgpt_sign_in_preserves_draft_and_streams_into_the_session(cx: &mut TestAppContext) {
+    use crate::providers::Account;
+    cx.dispatcher.allow_parking();
+    use std::{
+        path::Path,
+        time::{Duration, Instant},
+    };
+    #[track_caller]
+    fn wait_for(cx: &mut VisualTestContext, mut done: impl FnMut(&mut VisualTestContext) -> bool) {
+        let deadline = Instant::now() + Duration::from_secs(8);
+        loop {
+            cx.run_until_parked();
+            if done(cx) {
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "desktop subscription state timed out"
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+    let (shell, mut harness) = workspace(cx);
+    let cx = &mut harness;
+    let dir = tempfile::tempdir().unwrap();
+    let server =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates/codex/tests/support/app_server.py");
+    let backend = klyro_codex::Backend::with_executable(dir.path().into(), server);
+    cx.update(|_, cx| Account::use_test_backend(backend, cx));
+    cx.simulate_keystrokes(NEW_SESSION_KEY);
+    let picker = cx.debug_bounds("provider-picker").unwrap().center();
+    cx.simulate_click(picker, Modifiers::none());
+    cx.executor().advance_clock(Duration::from_millis(500));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("up enter");
+    cx.update(|_, cx| {
+        assert_eq!(
+            shell.read(cx).active_composer().read(cx).provider,
+            crate::providers::Provider::ChatGpt
+        );
+    });
+    wait_for(cx, |cx| cx.debug_bounds("chatgpt-signed-out").is_some());
+    cx.simulate_keystrokes(COMPOSER_KEY);
+    cx.simulate_input("Say hello");
+    cx.simulate_keystrokes("enter");
+    assert!(!dir.path().join("received").exists());
+    cx.update(|_, cx| assert!(shell.read(cx).sessions().active().unwrap().turns.is_empty()));
+    let action = cx.debug_bounds("chatgpt-account").unwrap().center();
+    cx.simulate_click(action, Modifiers::none());
+    wait_for(cx, |cx| cx.debug_bounds("chatgpt-connected").is_some());
+    let models = cx.debug_bounds("model-picker").unwrap().center();
+    cx.simulate_click(models, Modifiers::none());
+    cx.simulate_input("Another");
+    cx.executor().advance_clock(Duration::from_millis(500));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("down enter");
+    let efforts = cx.debug_bounds("effort-picker").unwrap().center();
+    cx.simulate_click(efforts, Modifiers::none());
+    cx.simulate_keystrokes("down enter");
+    cx.simulate_keystrokes(COMPOSER_KEY);
+    cx.simulate_keystrokes("enter");
+    wait_for(cx, |cx| {
+        cx.update(|_, cx| {
+            shell
+                .read(cx)
+                .sessions()
+                .active()
+                .unwrap()
+                .turns
+                .last()
+                .is_some_and(|t| t.state == crate::sessions::RunState::Complete)
+        })
+    });
+    assert_eq!(
+        std::fs::read_to_string(dir.path().join("received")).unwrap(),
+        "Say hello"
+    );
+    cx.update(|_, cx| {
+        let t = &shell.read(cx).sessions().active().unwrap().turns[0];
+        assert_eq!(t.prompt.model.source_label(), "ChatGPT · Another model");
+        assert_eq!(t.prompt.effort.as_deref(), Some("high"));
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("model")).unwrap(),
+            "fixture-small"
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("effort")).unwrap(),
+            "high"
+        );
+        assert_eq!(t.output(), Some("Hello world"));
+        assert!(t.evidence.is_none() && t.surface.is_none());
+    });
+    cx.simulate_input("Explain @");
+    cx.executor().advance_clock(Duration::from_millis(250));
+    cx.run_until_parked();
+    let resource = cx
+        .debug_bounds("sample:deploy:staging:checkout-api")
+        .unwrap()
+        .center();
+    cx.simulate_click(resource, Modifiers::none());
+    cx.simulate_keystrokes("escape");
+    cx.simulate_keystrokes("enter");
+    wait_for(cx, |cx| {
+        cx.update(|_, cx| {
+            let turns = &shell.read(cx).sessions().active().unwrap().turns;
+            turns.len() == 2 && turns[1].state == crate::sessions::RunState::Complete
+        })
+    });
+    let payload: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.path().join("received")).unwrap()).unwrap();
+    assert_eq!(payload["current_user_message"], "Explain @checkout-api");
+    let context = payload["selected_context"].as_array().unwrap();
+    assert_eq!(context.len(), 1);
+    assert_eq!(context[0]["name"], "checkout-api");
+    assert_eq!(context[0]["synthetic"], true);
+    assert_eq!(context[0]["observation"]["ready"], 2);
+    assert!(!payload.to_string().contains("queue-worker"));
+    assert_eq!(payload["previous_exchanges"][0]["assistant"], "Hello world");
+    let action = cx.debug_bounds("chatgpt-account").unwrap().center();
+    cx.simulate_click(action, Modifiers::none());
+    wait_for(cx, |cx| cx.debug_bounds("chatgpt-signed-out").is_some());
 }

@@ -24,6 +24,16 @@ pub enum Component {
         select: Selection,
     },
     Column(Vec<String>),
+    Infrastructure(Infrastructure),
+}
+
+/// Semantic nodes backed by the host's scoped deployment observation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Infrastructure {
+    TopologyMap,
+    DeploymentHealth,
+    PodGrid,
+    ResourceCard,
 }
 
 /// All bindings resolve against the trusted observation for the originating turn.
@@ -61,6 +71,13 @@ pub struct Surface {
 }
 
 impl Surface {
+    /// The standard initial selection of views for a deployment observation.
+    pub fn deployment_overview() -> Result<Self, Rejection> {
+        let mut surface = Self::default();
+        surface.apply(1, include_str!("../fixtures/deployment-overview.jsonl"))?;
+        Ok(surface)
+    }
+
     pub fn revision(&self) -> u32 {
         self.revision
     }

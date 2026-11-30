@@ -152,6 +152,7 @@ impl Workspace {
             }
             State::Loading => thread = thread.child(caption("Reading the sample…", cx)),
             State::Empty if s.turns.is_empty() => {
+                let demo = self.active_composer().read(cx).provider.is_demo();
                 thread = thread
                     .gap_2()
                     .child(
@@ -159,11 +160,11 @@ impl Workspace {
                             .text_size(px(ui::QUESTION_SIZE))
                             .child(Label::new("What should we look into?")),
                     )
-                    .child(caption(
+                    .when(demo,|thread|thread.child(caption(
                         "Ask a question, attach a sample resource with @, or open a recorded investigation.",
                         cx,
                     ))
-                    .child(self.starting_points(cx))
+                    .child(self.starting_points(cx)))
             }
             State::Empty => {}
         }
@@ -251,7 +252,8 @@ impl Workspace {
             .gap_4()
             .child(conversation::prompt_bubble(prompt, cx));
         let answer = turn.output();
-        let choose_sample = answer.is_none() && is_last;
+        let live = !prompt.model.provider.is_demo();
+        let choose_sample = !live && answer.is_none() && is_last;
         if answer.is_some() || index == 0 {
             let body = answer.unwrap_or("Which workload should we investigate?");
             let reply = v_flex()
@@ -263,14 +265,20 @@ impl Workspace {
                     prompt,
                     cx,
                 ))
-                .children(conversation::run_state(turn.state, cx))
-                .child(conversation::markdown(index, body.to_owned()))
+                .children(conversation::run_state(turn.state, live, cx))
+                .when(!live, |reply| {
+                    reply.child(conversation::markdown(index, body.to_owned()))
+                })
+                .when(live && turn.state != RunState::Reading, |reply| {
+                    reply.child(conversation::chat_markdown(index, body.to_owned()))
+                })
                 .when(
                     turn.state == RunState::Complete && answer.is_some(),
                     |reply| {
                         reply.child(conversation::message_actions(
                             index,
                             body.to_owned(),
+                            !live,
                             cx.listener(Self::retry),
                             cx,
                         ))

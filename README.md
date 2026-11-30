@@ -13,7 +13,7 @@ With the toolchain installed, run the baseline checks and demo from the reposito
     cargo test --workspace --locked
     cargo run --locked --offline -p klyro-cli
 
-The default CLI and desktop runs use synthetic data and work offline. The CLI prints the ordered run events and answer. The desktop streams the reply, shows the fixture read under **Run activity**, and cancels the originating run when you press Stop. Runs share a 12-step limit, a 30-second deadline and a 32 KiB cumulative data budget.
+The default CLI run uses synthetic data and works offline. It prints the ordered run events and answer. Offline runs have a 12-step limit, a 30-second deadline and a 32 KiB cumulative data budget.
 
 ### Optional local model
 
@@ -21,13 +21,31 @@ With Ollama running locally and `gemma3:1b` already installed, this command opts
 
     cargo run --locked --offline -p klyro-cli -- --ollama-local
 
-The adapter uses the installed model and the local API without credentials. Desktop conversations stay in the app. The CLI reports token counts when Ollama returns them. The desktop model picker continues to use mock models. The adapter has offline HTTP contract coverage. Live inference awaits an operator smoke test. [Runtime and provider decision](docs/adr/0004-bounded-runs-and-local-provider.md)
+The adapter uses the installed model and the local API without credentials. The CLI reports token counts when Ollama returns them. The adapter has offline HTTP contract coverage. Live inference awaits an operator smoke test. [Runtime and provider decision](docs/adr/0004-bounded-runs-and-local-provider.md)
 
-## Native desktop demo
+## ChatGPT in the native desktop
+
+Launch with `cargo run --manifest-path desktop/Cargo.toml --locked` on a Metal-capable Mac. Install the official Codex CLI and choose **Sign in with ChatGPT** in Klyro. Finish sign-in in the browser and return to the composer. Klyro uses its own Codex profile. The model picker and reasoning choices come from the account's model catalog.
+
+Type `@` or click **Context** and select **checkout-api**, then ask why the rollout is waiting. Sending shares your prompt, selected sample observations and eligible recent exchanges from this session with OpenAI. A deployment includes recorded readiness and pod names, a log includes a short recorded event, and a metric includes a sample reading. Files and namespaces carry reference metadata only. Text pasted or typed into the editor is also part of your prompt.
+
+Each send starts a temporary Codex thread. Follow-ups can include the last six successful ChatGPT exchanges in the open Klyro session, up to 12 KiB of previous text. Free-form conversations stay in Klyro memory until you quit. The account connection can survive restarts. Replies stream as Markdown. Image and local file uploads, live cluster reads and model-generated interactive results are outside the subscription adapter's current capabilities. [Subscription adapter decision](docs/adr/0006-chatgpt-subscription.md)
+
+## Read-only Kubernetes evidence
+
+In a session, open **Kubernetes evidence** from the network icon in the header. Choose **Preview recorded rollout** to try the topology, rollout health, pod grid and resource summary with sample data. Click a pod in either the map or grid to inspect its state.
+
+Enter the path to a trusted kubeconfig, choose **Load contexts**, select a context and namespace and choose **Connect read-only**. Select a deployment to see its controller ownership, rollout counts, pods and events. Select a pod and container for recent logs. **Watch rollout** listens for a change from the displayed snapshot for up to 12 seconds. Stop or disconnect cancels the request. The panel displays the selected context, namespace and observation time.
+
+Use a least-privilege credential for the selected namespace. The kubeconfig needs an HTTPS API endpoint and embedded token or client certificate credentials. For a disposable kind cluster, the operator can make a flattened kubeconfig from the trusted context, as described in the [Phase 04 review](docs/reviews/phase-04/README.md). Live evidence stays on this desktop. The composer continues to accept sample attachments.
+
+## Offline native desktop demo
 
 From a macOS graphical session on a Metal-capable Mac with Command Line Tools and stable Rust, launch the separate desktop workspace. The first build needs network access to fetch the locked dependencies. Subsequent launches can use `--offline`.
 
-    cargo run --manifest-path desktop/Cargo.toml --locked
+    cargo run --manifest-path desktop/Cargo.toml --locked -- --demo
+
+The `--demo` launch opens the sample sessions with in-memory preferences. In the ordinary app, choose **Offline demo** in the provider selector to use fixture replies in an existing session.
 
 Open **Checkout rollout**, expand **2 recorded tool calls** and click `deployment.get` or `events.list` to inspect its local evidence. Drag the inspector divider to resize it. **Worker restarts** demonstrates error recovery with **Reload sample**. Click **New session** to start a conversation. Its first prompt becomes the title. Choose a recorded sample in the thread, type its workload name, or attach its deployment with @ to inspect the fixture in that session.
 
@@ -73,7 +91,9 @@ The desktop is organized by capability: `app`/`actions`/`prefs` for the applicat
 - policy: read-only default; mutations are blocked until trusted approval infrastructure exists
 - genui: typed presentation contract independent of the renderer
 - cli: executable demo
-- desktop: offline native session shell with GPUI Kit
+- desktop: native GPUI Kit conversation shell with ChatGPT and offline demo providers
+- crates/codex: headless ChatGPT subscription transport
+- crates/kubernetes: scoped, read-only Kubernetes client and evidence types
 
 Read AGENTS.md before implementing features. A read-only Kubernetes investigation with a native UI is the MVP target. The current desktop reads its evidence from local fixtures.
 

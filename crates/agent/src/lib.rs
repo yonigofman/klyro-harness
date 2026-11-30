@@ -2,6 +2,8 @@
 #![forbid(unsafe_code)]
 
 mod fixture;
+mod models;
+pub use models::ModelInfo;
 mod privacy;
 pub use async_trait::async_trait;
 pub use fixture::{FixtureProvider, FixtureTool};
@@ -51,6 +53,10 @@ pub enum Failure {
     Cancelled,
     #[error("The provider is unavailable or returned an invalid response.")]
     Provider,
+    #[error("Your provider session has expired. Sign in again and resend your prompt.")]
+    SignIn,
+    #[error("The provider usage limit was reached. Check your plan and retry later.")]
+    UsageLimit,
     #[error("The selected fixture could not be read.")]
     Tool,
 }
@@ -103,6 +109,8 @@ pub enum Step {
     },
     /// One complete Markdown block or group of blocks. The runtime supplies paragraph breaks.
     Paragraph(String),
+    /// A literal piece of an already-formatted provider response.
+    TextDelta(String),
     Surface {
         revision: u32,
         patches: String,
@@ -192,6 +200,11 @@ pub async fn run(
                         let clean = budget.text(&text)?;
                         let delta = format!("{prefix}{clean}");
                         emit(n, EventKind::AnswerDelta(delta));
+                        answering = true;
+                    }
+                    Step::TextDelta(text) => {
+                        let clean = budget.text(&text)?;
+                        emit(n, EventKind::AnswerDelta(clean.to_owned()));
                         answering = true;
                     }
                     Step::Surface { revision, patches } => {

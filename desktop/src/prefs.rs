@@ -8,7 +8,6 @@
 //! unknown or malformed line is ignored instead of discarding the rest.
 use gpui_kit::component::ThemeMode;
 use gpui_kit::{App, BorrowAppContext as _, Global};
-#[cfg(test)]
 use std::path::Path;
 use std::path::PathBuf;
 
@@ -172,7 +171,6 @@ impl Preferences {
     }
 
     /// The file this instance writes to.
-    #[cfg(test)]
     pub fn path(&self) -> Option<&Path> {
         self.path.as_deref()
     }

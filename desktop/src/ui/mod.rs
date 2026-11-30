@@ -5,6 +5,7 @@
 //! settings window, the palette and any generated surface resolve one set of
 //! tokens. Nothing here knows about sessions or evidence.
 mod brand;
+pub(crate) mod infrastructure;
 pub use brand::Brand;
 
 use gpui_kit::component::{

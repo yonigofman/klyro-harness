@@ -1,0 +1,6 @@
+{"op":"add","path":"/root","value":"deployment"}
+{"op":"add","path":"/elements/deployment","value":{"type":"Column","props":{},"children":["resource","rollout","topology","pods"]}}
+{"op":"add","path":"/elements/resource","value":{"type":"ResourceCard","props":{"source":"deployment"}}}
+{"op":"add","path":"/elements/rollout","value":{"type":"DeploymentHealth","props":{"source":"deployment"}}}
+{"op":"add","path":"/elements/topology","value":{"type":"TopologyMap","props":{"source":"deployment"}}}
+{"op":"add","path":"/elements/pods","value":{"type":"PodGrid","props":{"source":"deployment"}}}

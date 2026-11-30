@@ -367,7 +367,16 @@ impl Workspace {
                     r.child(
                         v_flex()
                             .child(div().text_size(px(ui::CODE_SIZE)).child("Local workspace"))
-                            .child(ui::caption("Synthetic data", cx)),
+                            .child(ui::caption(
+                                if self.store.active().is_some()
+                                    && !self.active_composer().read(cx).provider.is_demo()
+                                {
+                                    "Sample context catalog"
+                                } else {
+                                    "Synthetic data"
+                                },
+                                cx,
+                            )),
                     )
                 }),
         )

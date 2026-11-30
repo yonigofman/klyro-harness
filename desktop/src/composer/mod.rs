@@ -2,11 +2,13 @@
 //! model settings, the staged context and the skill completion.
 //!
 //! One composer belongs to one session, so switching sessions never moves a
-//! draft. All selectable data is synthetic; [`Draft`] is the snapshot a
-//! duplicate adopts and Phase 02 persists.
+//! draft. Provider catalogs supply models and reasoning options; context
+//! references resolve against the built-in sample catalog.
+
 mod references;
 mod view;
 
+use crate::providers::{Account, ConnectionState, Model, PROVIDERS, Provider};
 use crate::{
     context::{ContextKind, ContextMention},
     context_picker::{ContextPicker, PickerEvent},
@@ -15,81 +17,12 @@ use gpui_kit::{
     component::{
         IndexPath,
         input::{InputEvent, TextareaState},
-        select::{SearchableVec, SelectEvent, SelectItem, SelectState},
+        select::{SearchableVec, SelectEvent, SelectState},
     },
     prelude::*,
     *,
 };
 use std::ops::Range;
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub struct Model {
-    name: &'static str,
-    provider: &'static str,
-    capacity: usize,
-    efforts: &'static [&'static str],
-}
-
-impl Model {
-    pub fn name(self) -> &'static str {
-        self.name
-    }
-
-    pub fn provider(self) -> &'static str {
-        self.provider
-    }
-
-    /// The reasoning efforts this model exposes; empty when it has none.
-    pub fn efforts(self) -> &'static [&'static str] {
-        self.efforts
-    }
-
-    /// The mock context window, in units the usage indicator counts.
-    pub fn capacity(self) -> usize {
-        self.capacity
-    }
-
-    fn default_effort(self, preferred: Option<&str>) -> Option<IndexPath> {
-        let index = |name| self.efforts.iter().position(|effort| *effort == name);
-        preferred
-            .and_then(index)
-            .or_else(|| index("Medium"))
-            .or_else(|| (!self.efforts.is_empty()).then_some(0))
-            .map(|row| IndexPath::default().row(row))
-    }
-}
-
-impl SelectItem for Model {
-    type Value = Self;
-    fn title(&self) -> SharedString {
-        format!("{} · {}", self.name, self.provider).into()
-    }
-    fn value(&self) -> &Self {
-        self
-    }
-}
-
-// The selector consumes capabilities rather than branching on a provider ID.
-pub const SAMPLE_MODELS: &[Model] = &[
-    Model {
-        name: "Atlas",
-        provider: "Mock local",
-        capacity: 32000,
-        efforts: &["Low", "Medium", "High"],
-    },
-    Model {
-        name: "Swift",
-        provider: "Mock local",
-        capacity: 8000,
-        efforts: &[],
-    },
-    Model {
-        name: "Meridian",
-        provider: "Mock lab",
-        capacity: 64000,
-        efforts: &["Low", "High"],
-    },
-];
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Trigger {
@@ -125,13 +58,14 @@ pub const DEFAULT_MODE: &str = MODES[1];
 
 /// An unsent prompt and the local model settings around it. The composer owns
 /// the live values; this is the snapshot the workspace copies when a session is
-/// duplicated and the shape Phase 02 persists with its session.
+/// duplicated. Drafts stay in memory.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Draft {
     pub text: String,
     pub mode: &'static str,
-    pub model: &'static str,
-    pub effort: Option<&'static str>,
+    pub provider: Provider,
+    pub model: Option<String>,
+    pub effort: Option<String>,
     pub context: Vec<ContextMention>,
     pub skills: Vec<&'static str>,
     /// Mock context estimate for the conversation so far, in the same units
@@ -143,24 +77,30 @@ pub struct Draft {
 pub struct Prompt {
     pub text: String,
     pub mode: &'static str,
-    pub model: &'static str,
-    pub effort: Option<&'static str>,
+    pub model: Model,
+    pub effort: Option<String>,
     pub context: Vec<ContextMention>,
     pub skills: Vec<&'static str>,
 }
 pub enum ComposerEvent {
     Send(Prompt),
     Stop,
+    ProviderChanged,
 }
 type Choice = SelectState<Vec<&'static str>>;
 
 pub struct AgentComposer {
+    account: Entity<Account>,
+    pub(crate) provider: Provider,
+    providers: Entity<SelectState<Vec<Provider>>>,
+    preferred_model: Option<String>,
+    preferred_effort: Option<String>,
     pub editor: Entity<TextareaState>,
-    catalog: &'static [Model],
+
     models: Entity<SelectState<SearchableVec<Model>>>,
     mode: Entity<Choice>,
-    effort: Entity<Choice>,
-    model: Model,
+    effort: Entity<SelectState<Vec<SharedString>>>,
+    model: Option<Model>,
     context: Entity<ContextPicker>,
     skills: Vec<&'static str>,
     skill_menu: bool,
@@ -171,17 +111,52 @@ pub struct AgentComposer {
 impl EventEmitter<ComposerEvent> for AgentComposer {}
 impl AgentComposer {
     pub fn new(
-        catalog: &'static [Model],
+        provider: Provider,
         catalog_unavailable: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        let model = catalog[0];
+        let account = Account::shared(cx);
+        if !provider.is_demo() {
+            account.update(cx, |account, cx| account.check(cx));
+        }
+        let catalog = account.read(cx).models(provider).to_vec();
+        let initial = catalog
+            .iter()
+            .position(|m| m.info.is_default)
+            .or_else(|| (!catalog.is_empty()).then_some(0));
+        let model = initial.map(|i| catalog[i].clone());
+        let providers = cx.new(|cx| {
+            SelectState::new(
+                PROVIDERS.to_vec(),
+                PROVIDERS
+                    .iter()
+                    .position(|p| *p == provider)
+                    .map(|i| IndexPath::default().row(i)),
+                window,
+                cx,
+            )
+        });
+        cx.subscribe_in(
+            &providers,
+            window,
+            |this, _, event: &SelectEvent<Vec<Provider>>, window, cx| {
+                if let SelectEvent::Confirm(Some(provider)) = event {
+                    this.select_provider(*provider, window, cx);
+                }
+            },
+        )
+        .detach();
+        cx.observe_in(&account, window, |this, _, window, cx| {
+            this.refresh_catalog(window, cx);
+            cx.notify();
+        })
+        .detach();
         let editor = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .auto_grow(2, 5)
                 .submit_on_enter(true)
-                .placeholder("Ask about this workspace, @ a resource, or / a skill…")
+                .placeholder(provider.placeholder())
         });
         let choices = |items, index, window: &mut Window, cx: &mut Context<Self>| {
             cx.new(|cx| SelectState::new(items, Some(IndexPath::default().row(index)), window, cx))
@@ -196,18 +171,11 @@ impl AgentComposer {
             window,
             cx,
         );
-        let effort = cx.new(|cx| {
-            SelectState::new(
-                model.efforts.to_vec(),
-                model.default_effort(None),
-                window,
-                cx,
-            )
-        });
+        let effort = cx.new(|cx| SelectState::new(Vec::<SharedString>::new(), None, window, cx));
         let models = cx.new(|cx| {
             SelectState::new(
-                SearchableVec::new(catalog.to_vec()),
-                Some(IndexPath::default()),
+                SearchableVec::new(catalog),
+                initial.map(|i| IndexPath::default().row(i)),
                 window,
                 cx,
             )
@@ -218,13 +186,8 @@ impl AgentComposer {
             window,
             |this, _, event: &SelectEvent<SearchableVec<Model>>, window, cx| {
                 if let SelectEvent::Confirm(Some(model)) = event {
-                    this.model = *model;
-                    this.effort.update(cx, |state, cx| {
-                        let next = model.default_effort(state.selected_value().copied());
-                        state.set_items(model.efforts.to_vec(), window, cx);
-                        state.set_selected_index(next, window, cx);
-                    });
-                    cx.notify();
+                    this.preferred_model = Some(model.info.id.clone());
+                    this.set_model(Some(model.clone()), None, window, cx);
                 }
             },
         )
@@ -245,8 +208,9 @@ impl AgentComposer {
                 this.refresh_selection(cx);
                 let input = this.editor.read(cx);
                 let value = input.value();
-                let token = completion(&value, input.cursor()).filter(|(_, range, _)| {
-                    input.focus_handle(cx).is_focused(window)
+                let token = completion(&value, input.cursor()).filter(|(kind, range, _)| {
+                    (*kind == Trigger::Resources || this.provider.is_demo())
+                        && input.focus_handle(cx).is_focused(window)
                         && !input
                             .tokens()
                             .iter()
@@ -263,24 +227,111 @@ impl AgentComposer {
             }
         })
         .detach();
-        Self {
+        let mut this = Self {
+            account,
+            providers,
+            provider,
+            preferred_model: None,
+            preferred_effort: None,
             editor,
-            catalog,
+
             models,
             mode,
             effort,
-            model,
+            model: None,
             context,
             skills: Vec::new(),
             skill_menu: false,
             highlighted: 0,
             running: false,
             history_units: 0,
-        }
+        };
+        this.set_model(model, None, window, cx);
+        this
     }
 
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
         self.editor.update(cx, |input, cx| input.focus(window, cx));
+    }
+
+    fn select_provider(&mut self, provider: Provider, window: &mut Window, cx: &mut Context<Self>) {
+        self.provider = provider;
+        self.preferred_model = None;
+        self.preferred_effort = None;
+        self.model = None;
+        self.skill_menu = false;
+        self.close_picker(cx);
+        self.editor.update(cx, |editor, cx| {
+            editor.set_placeholder(provider.placeholder(), window, cx)
+        });
+        if !provider.is_demo() {
+            self.account.update(cx, |a, cx| a.check(cx));
+        }
+        self.refresh_catalog(window, cx);
+        cx.emit(ComposerEvent::ProviderChanged);
+        cx.notify();
+    }
+
+    fn refresh_catalog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let catalog = self.account.read(cx).models(self.provider).to_vec();
+        let index = catalog
+            .iter()
+            .position(|m| Some(&m.info.id) == self.preferred_model.as_ref())
+            .or_else(|| catalog.iter().position(|m| m.info.is_default))
+            .or_else(|| (!catalog.is_empty()).then_some(0));
+        let selected = index.map(|i| catalog[i].clone());
+        self.models.update(cx, |s, cx| {
+            s.set_items(SearchableVec::new(catalog), window, cx);
+            s.set_selected_index(index.map(|i| IndexPath::default().row(i)), window, cx);
+        });
+        let preferred = self.preferred_effort.take().or_else(|| {
+            self.effort
+                .read(cx)
+                .selected_value()
+                .map(ToString::to_string)
+        });
+        if selected.is_none() {
+            self.preferred_effort = preferred.clone();
+        }
+        self.set_model(selected, preferred.as_deref(), window, cx);
+    }
+
+    fn set_model(
+        &mut self,
+        model: Option<Model>,
+        preferred: Option<&str>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let efforts = model
+            .as_ref()
+            .map(|m| {
+                m.info
+                    .efforts
+                    .iter()
+                    .cloned()
+                    .map(SharedString::from)
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        let find = |name: &str| efforts.iter().position(|e| e.as_ref() == name);
+        let index = preferred
+            .and_then(find)
+            .or_else(|| {
+                model
+                    .as_ref()?
+                    .info
+                    .default_effort
+                    .as_deref()
+                    .and_then(find)
+            })
+            .or_else(|| (!efforts.is_empty()).then_some(0));
+        self.effort.update(cx, |s, cx| {
+            s.set_items(efforts, window, cx);
+            s.set_selected_index(index.map(|i| IndexPath::default().row(i)), window, cx);
+        });
+        self.model = model;
+        cx.notify();
     }
 
     /// The unsent prompt and local settings as they stand now.
@@ -293,8 +344,13 @@ impl AgentComposer {
                 .selected_value()
                 .copied()
                 .unwrap_or(MODES[0]),
-            model: self.model.name,
-            effort: self.effort.read(cx).selected_value().copied(),
+            provider: self.provider,
+            model: self.model.as_ref().map(|m| m.info.id.clone()),
+            effort: self
+                .effort
+                .read(cx)
+                .selected_value()
+                .map(ToString::to_string),
             context: self.references(cx),
             skills: self.skills.clone(),
             context_units: self.history_units,
@@ -313,21 +369,20 @@ impl AgentComposer {
                 state.set_selected_index(Some(IndexPath::default().row(row)), window, cx)
             });
         }
-        if let Some(row) = self
-            .catalog
-            .iter()
-            .position(|model| model.name == draft.model)
-        {
-            self.model = self.catalog[row];
-            self.models.update(cx, |state, cx| {
-                state.set_selected_index(Some(IndexPath::default().row(row)), window, cx)
-            });
-        }
-        let model = self.model;
-        self.effort.update(cx, |state, cx| {
-            state.set_items(model.efforts.to_vec(), window, cx);
-            state.set_selected_index(model.default_effort(draft.effort), window, cx);
+        self.select_provider(draft.provider, window, cx);
+        self.providers.update(cx, |s, cx| {
+            s.set_selected_index(
+                PROVIDERS
+                    .iter()
+                    .position(|p| *p == draft.provider)
+                    .map(|i| IndexPath::default().row(i)),
+                window,
+                cx,
+            )
         });
+        self.preferred_model = draft.model.clone();
+        self.preferred_effort = draft.effort.clone();
+        self.refresh_catalog(window, cx);
         self.refresh_selection(cx);
         self.skills = draft.skills.clone();
         self.history_units = draft.context_units;
@@ -389,10 +444,16 @@ impl AgentComposer {
     pub fn close_picker(&mut self, cx: &mut Context<Self>) {
         self.context.update(cx, |p, cx| p.hide(cx));
     }
+    fn can_send(&self, cx: &App) -> bool {
+        self.model.is_some()
+            && (self.provider.is_demo()
+                || self.account.read(cx).state == ConnectionState::Connected)
+    }
+
     fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let value = self.editor.read(cx).value();
         let text = value.trim();
-        if text.is_empty() || self.running {
+        if text.is_empty() || self.running || !self.can_send(cx) {
             return;
         }
         let leading = value.len() - value.trim_start().len();
@@ -400,18 +461,32 @@ impl AgentComposer {
         for mention in &mut context {
             mention.range = mention.range.start - leading..mention.range.end - leading;
         }
+        let Some(model) = self.model.clone() else {
+            return;
+        };
         let prompt = Prompt {
             text: text.to_owned(),
-            mode: self
-                .mode
+            mode: if !self.provider.is_demo() {
+                "Ask"
+            } else {
+                self.mode
+                    .read(cx)
+                    .selected_value()
+                    .copied()
+                    .unwrap_or("Ask")
+            },
+            model,
+            effort: self
+                .effort
                 .read(cx)
                 .selected_value()
-                .copied()
-                .unwrap_or("Ask"),
-            model: self.model.name,
-            effort: self.effort.read(cx).selected_value().copied(),
+                .map(ToString::to_string),
             context,
-            skills: std::mem::take(&mut self.skills),
+            skills: if self.provider.is_demo() {
+                std::mem::take(&mut self.skills)
+            } else {
+                vec![]
+            },
         };
         self.history_units += prompt.text.len().div_ceil(4) + prompt.context.len() * 128;
         self.running = true;

@@ -1,6 +1,5 @@
-//! Provider-independent references to infrastructure context. A prompt only
-//! ever carries this metadata: no manifest body, log text or credential
-//! crosses into a turn. The local catalogue lives in [`crate::fixtures`].
+//! Provider-independent references to infrastructure context. The local
+//! catalog resolves explicitly selected references to bounded sample observations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ContextKind {
     File,
@@ -19,7 +18,6 @@ pub struct ContextRef {
     pub source: &'static str,
 }
 
-/// One selected occurrence in the prompt, in UTF-8 source bytes.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ContextMention {
     pub range: std::ops::Range<usize>,

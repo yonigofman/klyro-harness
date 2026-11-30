@@ -6,8 +6,9 @@
 //! with the reason, so this window never implies a capability the build does
 //! not have.
 use crate::actions;
-use crate::composer::{MODES, SAMPLE_MODELS};
+use crate::composer::MODES;
 use crate::prefs;
+use crate::providers::{Account, PROVIDERS};
 use crate::ui;
 use gpui_kit::assets::IconName as Glyph;
 use gpui_kit::component::{
@@ -60,11 +61,15 @@ pub fn open(cx: &mut App) {
 
 pub struct SettingsWindow {
     state: Entity<SettingsState>,
+    registry: Entity<Account>,
 }
 
 impl SettingsWindow {
     fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let registry = Account::shared(cx);
+        cx.observe(&registry, |_, _, cx| cx.notify()).detach();
         Self {
+            registry,
             state: cx.new(|cx| SettingsState::new(window, cx)),
         }
     }
@@ -157,42 +162,31 @@ impl SettingsWindow {
             )
     }
 
-    fn models() -> SettingPage {
-        let mut catalog = SettingGroup::new()
-            .title("Local catalogue")
-            .description("Simulated models. No request leaves this machine.");
-        for model in SAMPLE_MODELS {
-            let name = model.name();
-            let provider = model.provider();
-            let efforts = if model.efforts().is_empty() {
-                "fixed reasoning".to_owned()
-            } else {
-                format!("{} reasoning", model.efforts().join(" / "))
-            };
-            let capacity = model.capacity();
-            catalog = catalog.item(SettingItem::render(move |_, _, cx: &mut App| {
-                h_flex()
-                    .w_full()
-                    .gap_3()
-                    .justify_between()
-                    .child(
-                        v_flex()
-                            .gap_1()
-                            .child(Label::new(name).font_weight(FontWeight::MEDIUM))
-                            .child(ui::caption(format!("{provider} · {efforts}"), cx)),
-                    )
-                    .child(ui::technical(format!("{} k context", capacity / 1000), cx))
-            }));
+    fn models(&self, cx: &App) -> SettingPage {
+        let mut page = SettingPage::new("Models").icon(Glyph::Cpu);
+        for provider in PROVIDERS {
+            let registry = self.registry.read(cx);
+            let models = registry.models(provider);
+            let mut group = SettingGroup::new().title(provider.name());
+            if models.is_empty() {
+                group = group.description(
+                    "Connect this provider in the composer to see your available models.",
+                );
+            }
+            for model in models {
+                let name = model.info.display_name.clone();
+                let efforts = model.info.efforts.join(" / ");
+                group = group.item(SettingItem::render(move |_, _, cx| {
+                    h_flex()
+                        .w_full()
+                        .justify_between()
+                        .child(Label::new(name.clone()))
+                        .child(ui::caption(efforts.clone(), cx))
+                }));
+            }
+            page = page.group(group);
         }
-        SettingPage::new("Models")
-            .icon(Glyph::Cpu)
-            .description("Which models a session can choose from.")
-            .group(catalog)
-            .group(unavailable(
-                "Providers",
-                "The desktop uses local fixtures. The CLI can send its built-in demo to a local Ollama model.",
-                "Add a provider…",
-            ))
+        page
     }
 
     fn connections() -> SettingPage {
@@ -230,10 +224,8 @@ impl SettingsWindow {
                             )
                     })),
             )
-            .group(unavailable(
-                "Kubernetes",
-                "Phase 04 adds read-only cluster reads through a scoped kubeconfig context. No cluster is reachable from this build.",
-                "Choose a context…",
+            .group(SettingGroup::new().title("Kubernetes").description(
+                "Open Kubernetes evidence from a session header to choose a kubeconfig, context and namespace.",
             ))
     }
 
@@ -267,16 +259,11 @@ impl SettingsWindow {
                     .item(SettingItem::render(|_, _, cx: &mut App| {
                         v_flex()
                             .gap_2()
-                            .child(limit("Step budget", "10 steps per turn", cx))
+                            .child(limit("Turn deadline", "Demo 30 s · Subscription 120 s", cx))
                             .child(limit("Tool output", "Bounded and redacted", cx))
                             .child(limit("Cancellation", "Stop ends the turn at once", cx))
                     })),
             )
-            .group(unavailable(
-                "Execution",
-                "The runtime reads a local fixture and streams its reply. Stop cancels the active run.",
-                "Run a live turn",
-            ))
     }
 
     fn permissions() -> SettingPage {
@@ -458,7 +445,7 @@ impl Render for SettingsWindow {
                     )
                     .section(
                         gpui_kit::component::setting::SettingSection::new("Agent")
-                            .page(Self::models())
+                            .page(self.models(cx))
                             .page(Self::agent())
                             .page(Self::skills()),
                     )

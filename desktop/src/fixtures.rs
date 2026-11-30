@@ -1,8 +1,5 @@
-//! Mock data for the local workspace. Nothing here reaches a cluster or a
-//! model provider: every value is authored in this file so the native shell
-//! can be exercised offline, and every surface that shows it labels it as
-//! simulated.
-use crate::context::{ContextKind, ContextRef};
+//! Recorded examples for the offline workspace and explicitly attached sample context.
+use crate::context::{ContextKind, ContextMention, ContextRef};
 use crate::conversation::ToolCall;
 use crate::sessions::{Replica, Session, SessionIds, Snapshot, State};
 use std::time::Duration;
@@ -183,3 +180,154 @@ pub const FIXTURES: &[ContextRef] = &[
         source: "demo-cluster",
     },
 ];
+
+/// Resolve only selected catalog entries. Looking up canonical records also
+/// bounds the payload and prevents a repeated mention from duplicating evidence.
+pub(crate) fn selected_context(mentions: &[ContextMention]) -> Vec<serde_json::Value> {
+    FIXTURES
+        .iter()
+        .filter(|item| mentions.iter().any(|mention| mention.item.id == item.id))
+        .map(|item| {
+            serde_json::json!({
+                "id": item.id,
+                "name": item.name,
+                "type": item.resource_type,
+                "namespace": item.namespace,
+                "source": item.source,
+                "synthetic": true,
+                "observation": sample_observation(item),
+            })
+        })
+        .collect()
+}
+
+fn sample_observation(item: &ContextRef) -> Option<serde_json::Value> {
+    use serde_json::json;
+    let snapshot = SAMPLES
+        .iter()
+        .find(|s| s.resource_id == item.id || s.workload == item.source)?;
+    match item.kind {
+        ContextKind::Resource => {
+            let (ready, total) = snapshot.readiness();
+            let replicas: Vec<_> = snapshot
+                .pods
+                .iter()
+                .map(|pod| json!({"name": pod.name, "ready": pod.ready}))
+                .collect();
+            Some(
+                json!({"ready": ready, "total": total, "replicas": replicas, "event": snapshot.detail}),
+            )
+        }
+        ContextKind::Log => Some(json!({"event": snapshot.event, "detail": snapshot.detail})),
+        ContextKind::Metric if item.name == "ready_replicas" => {
+            Some(json!({"value": snapshot.readiness().0, "unit": "replicas"}))
+        }
+        ContextKind::Metric if item.name == "working_set_bytes" => {
+            Some(json!({"value": 255.6, "unit": "MiB"}))
+        }
+        _ => None,
+    }
+}
+
+/// Offline demo catalog. Production model names and capabilities come from the selected provider.
+pub(crate) static DEMO_MODELS: std::sync::LazyLock<Vec<crate::providers::Model>> =
+    std::sync::LazyLock::new(|| {
+        [
+            (
+                "Atlas",
+                32000,
+                &["Low", "Medium", "High"][..],
+                Some("Medium"),
+            ),
+            ("Swift", 8000, &[][..], None),
+            ("Meridian", 64000, &["Low", "High"][..], Some("Low")),
+        ]
+        .into_iter()
+        .enumerate()
+        .map(
+            |(i, (name, capacity, efforts, default))| crate::providers::Model {
+                provider: crate::providers::Provider::Demo,
+                info: std::sync::Arc::new(klyro_agent::ModelInfo {
+                    id: name.into(),
+                    model: name.into(),
+                    display_name: name.into(),
+                    context_window: Some(capacity),
+                    efforts: efforts.iter().map(|s| s.to_string()).collect(),
+                    default_effort: default.map(str::to_owned),
+                    is_default: i == 0,
+                }),
+            },
+        )
+        .collect()
+    });
+
+/// The recorded checkout example projected into the same evidence contract as Kubernetes.
+pub(crate) fn kubernetes_rollout() -> klyro_kubernetes::Evidence {
+    use klyro_kubernetes::{
+        DeploymentRecord, EventRecord, Evidence, Page, PodRecord, ReplicaSetRecord, Scope,
+    };
+    let sample = &SAMPLES[0];
+    Evidence {
+        scope: Scope {
+            context: "demo-cluster".into(),
+            namespace: "staging".into(),
+        },
+        observed: std::time::SystemTime::UNIX_EPOCH,
+        deployment: DeploymentRecord {
+            name: sample.workload.into(),
+            uid: "sample-deployment".into(),
+            revision: Some("2".into()),
+            resource_version: None,
+            issue: None,
+            desired: 3,
+            ready: Some(2),
+            available: Some(2),
+            updated: Some(1),
+        },
+        sets: Page {
+            partial: false,
+            items: vec![
+                ReplicaSetRecord {
+                    name: "checkout-api-6fc".into(),
+                    uid: "sample-previous".into(),
+                    revision: Some("1".into()),
+                },
+                ReplicaSetRecord {
+                    name: "checkout-api-7df".into(),
+                    uid: "sample-current".into(),
+                    revision: Some("2".into()),
+                },
+            ],
+        },
+        pods: Page {
+            partial: false,
+            items: sample
+                .pods
+                .iter()
+                .map(|pod| PodRecord {
+                    name: pod.name.into(),
+                    uid: pod.name.into(),
+                    owner_uid: if pod.ready {
+                        "sample-previous"
+                    } else {
+                        "sample-current"
+                    }
+                    .into(),
+                    ready: Some(pod.ready),
+                    phase: "Running".into(),
+                    reason: (!pod.ready).then(|| "Readiness probe failed".into()),
+                    restarts: 0,
+                    containers: vec![],
+                })
+                .collect(),
+        },
+        events: Ok(Page {
+            partial: false,
+            items: vec![EventRecord {
+                reason: sample.event.into(),
+                message: sample.detail.into(),
+                object: sample.pods[2].name.into(),
+            }],
+        }),
+    }
+}

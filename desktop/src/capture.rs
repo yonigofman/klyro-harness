@@ -146,6 +146,41 @@ impl Shots {
         });
         self.shot(empty_window, "new-session", cx).await?;
 
+        // Capture the actual signed-out composer with one sample staged. The
+        // capture profile is in memory and never opens a browser or sends a turn.
+        let previous = cx.update(|cx| {
+            empty_window.update(cx, |_, window, cx| {
+                empty
+                    .read(cx)
+                    .active_composer()
+                    .clone()
+                    .update(cx, |composer, cx| {
+                        let previous = composer.draft(cx);
+                        let mut chat = previous.clone();
+                        let item = crate::fixtures::FIXTURES[0];
+                        chat.provider = crate::providers::Provider::ChatGpt;
+                        chat.text = format!("Why is @{} waiting?", item.name);
+                        let start = "Why is ".len();
+                        chat.context = vec![crate::context::ContextMention {
+                            range: start..start + 1 + item.name.len(),
+                            item,
+                        }];
+                        composer.restore(&chat, window, cx);
+                        previous
+                    })
+            })
+        })?;
+        self.shot(empty_window, "chatgpt-context", cx).await?;
+        cx.update(|cx| {
+            empty_window.update(cx, |_, window, cx| {
+                empty
+                    .read(cx)
+                    .active_composer()
+                    .clone()
+                    .update(cx, |composer, cx| composer.restore(&previous, window, cx));
+            })
+        })?;
+
         // Use the same typed draft restoration and Enter action as a duplicated session.
         let item = crate::fixtures::FIXTURES[0];
         let label = format!("@{}", item.name);
@@ -202,6 +237,22 @@ impl Shots {
         self.shot(empty_window, "replica-inspector", cx).await?;
         cx.update(|cx| ui::apply_mode(ThemeMode::Light, cx));
         self.shot(empty_window, "replica-inspector-light", cx)
+            .await?;
+        cx.update(|cx| ui::apply_mode(ThemeMode::Dark, cx));
+
+        let (rollout_window, rollout) = cx.update(|cx| open(WORKSPACE, true, cx));
+        cx.update(|cx| {
+            rollout_window.update(cx, |_, window, cx| {
+                rollout.update(cx, |shell, cx| {
+                    shell.new_session(&crate::actions::NewSession, window, cx);
+                    shell.preview_kubernetes(window, cx);
+                })
+            })
+        })?;
+        self.shot(rollout_window, "kubernetes-rollout-sample", cx)
+            .await?;
+        cx.update(|cx| ui::apply_mode(ThemeMode::Light, cx));
+        self.shot(rollout_window, "kubernetes-rollout-sample-light", cx)
             .await?;
         cx.update(|cx| ui::apply_mode(ThemeMode::Dark, cx));
 

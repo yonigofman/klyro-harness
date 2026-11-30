@@ -28,7 +28,7 @@ fn a_new_chat_can_resolve_one_attached_deployment_or_offer_a_choice() {
     let mut prompt = Prompt {
         text: "Review @queue-worker".into(),
         mode: "Ask",
-        model: "Atlas",
+        model: crate::fixtures::DEMO_MODELS[0].clone(),
         effort: None,
         context: vec![ContextMention {
             item: FIXTURES[4],

@@ -107,3 +107,28 @@ fn frame_and_accumulated_bytes_nodes_and_depth_are_bounded() {
         );
     }
 }
+
+#[test]
+fn deployment_nodes_only_accept_the_trusted_deployment_binding() {
+    let mut surface = Surface::deployment_overview().unwrap();
+    for (id, kind) in [
+        ("resource", Infrastructure::ResourceCard),
+        ("rollout", Infrastructure::DeploymentHealth),
+        ("topology", Infrastructure::TopologyMap),
+        ("pods", Infrastructure::PodGrid),
+    ] {
+        assert_eq!(surface.get(id), Some(&Component::Infrastructure(kind)));
+    }
+    for invalid in [
+        r#"{"source":"other"}"#,
+        r#"{"source":{"deployment":null}}"#,
+        r#"{"source":"deployment","nodes":[{"name":"invented"}]}"#,
+        r#"{"source":"deployment","onSelect":"restartPod"}"#,
+    ] {
+        let patch = format!(
+            r#"{{"op":"replace","path":"/elements/topology","value":{{"type":"TopologyMap","props":{invalid}}}}}"#
+        );
+        assert_eq!(surface.apply(2, &patch), Err(Rejection::Schema));
+        assert_eq!(surface.revision(), 1);
+    }
+}
