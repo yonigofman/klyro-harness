@@ -247,19 +247,28 @@ impl Workspace {
                     cx,
                 ))
                 .children(conversation::run_state(turn.state, cx))
-                .child(conversation::markdown(index, body))
+                .child(conversation::markdown(index, body.to_owned()))
                 .when(
                     turn.state == RunState::Complete && answer.is_some(),
                     |reply| {
                         reply.child(conversation::message_actions(
                             index,
-                            body,
+                            body.to_owned(),
                             cx.listener(Self::retry),
                             cx,
                         ))
                     },
                 );
             exchange = exchange.child(reply);
+            if !turn.activity.is_empty() {
+                exchange = exchange.child(conversation::run_activity(
+                    index,
+                    &turn.activity,
+                    turn.activity_expanded,
+                    cx.listener(move |this, _, _, cx| this.toggle_run_activity(index, cx)),
+                    cx,
+                ));
+            }
         }
         if choose_sample {
             exchange = exchange.child(
@@ -293,6 +302,21 @@ impl Workspace {
         exchange
     }
 
+    pub(crate) fn toggle_run_activity(&mut self, index: usize, cx: &mut Context<Self>) {
+        let Some(session) = self.store.active_mut() else {
+            return;
+        };
+        let last = index + 1 == session.turns.len();
+        let Some(turn) = session.turns.get_mut(index) else {
+            return;
+        };
+        turn.activity_expanded = !turn.activity_expanded;
+        if last && turn.activity_expanded {
+            self.scroll.scroll_to_bottom();
+        }
+        cx.notify();
+    }
+
     fn choose_sample(
         &mut self,
         sample: &'static Snapshot,
@@ -301,6 +325,7 @@ impl Workspace {
     ) {
         if let Some(session) = self.store.active_mut() {
             session.choose_sample(sample);
+            self.save_metadata();
         }
         self.events_tab = false;
         self.scroll.scroll_to_bottom();
@@ -326,6 +351,7 @@ impl Workspace {
             let _ = this.update(cx, |this, cx| {
                 if let Some(session) = this.store.by_id_mut(id) {
                     session.state = State::Ready;
+                    this.save_metadata();
                 }
                 cx.notify();
             });

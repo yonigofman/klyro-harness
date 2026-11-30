@@ -8,7 +8,7 @@ watch() {
         exit 1
     fi
     echo "Klyro dev: rebuilding and restarting on save (session state resets)." >&2
-    exec watchexec --restart --watch src --watch assets --watch Cargo.toml --watch Cargo.lock -- cargo run --locked
+    exec watchexec --restart --watch src --watch assets --watch Cargo.toml --watch Cargo.lock --watch ../crates/agent --watch ../crates/policy -- cargo run --locked
 }
 
 case "${1:-}" in

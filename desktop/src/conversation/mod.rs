@@ -8,4 +8,4 @@ mod message;
 mod tool_calls;
 
 pub use message::{ToolCall, agent_signature, markdown, message_actions, prompt_bubble, run_state};
-pub use tool_calls::tool_calls;
+pub use tool_calls::{run_activity, tool_calls};

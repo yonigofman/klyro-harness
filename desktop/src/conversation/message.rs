@@ -121,7 +121,7 @@ pub fn agent_signature(
 
 /// Markdown body text: paragraphs, emphasis, lists and fenced code, rendered
 /// by the Kit text view so a reply never needs its own parser.
-pub fn markdown(index: usize, body: &'static str) -> impl IntoElement {
+pub fn markdown(index: usize, body: impl Into<SharedString>) -> impl IntoElement {
     div()
         .min_w_0()
         .max_w(px(ui::READING_WIDTH))
@@ -155,7 +155,7 @@ pub fn run_state(state: RunState, cx: &App) -> Option<AnyElement> {
                 )
                 .into_any_element(),
         ),
-        RunState::Complete => None,
+        RunState::Failed | RunState::Complete => None,
     }
 }
 
@@ -163,10 +163,11 @@ pub fn run_state(state: RunState, cx: &App) -> Option<AnyElement> {
 /// clipboard; retry replays the recorded read.
 pub fn message_actions(
     index: usize,
-    body: &'static str,
+    body: impl Into<SharedString>,
     on_retry: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     cx: &App,
 ) -> impl IntoElement {
+    let body: SharedString = body.into();
     let _ = cx;
     h_flex()
         .debug_selector(move || format!("message-actions-{index}"))
@@ -179,7 +180,7 @@ pub fn message_actions(
                 .accessibility_label("Copy this reply")
                 .tooltip("Copy this reply")
                 .on_click(move |_, window, cx| {
-                    cx.write_to_clipboard(ClipboardItem::new_string(body.to_owned()));
+                    cx.write_to_clipboard(ClipboardItem::new_string(body.to_string()));
                     window.push_notification(
                         gpui_kit::component::notification::Notification::new()
                             .id1::<CopiedReply>(("copied", index))

@@ -1,9 +1,7 @@
 //! Appearance and workspace layout preferences, persisted beside the user's
 //! other application support files.
 //!
-//! Only presentation choices are stored. Sessions, drafts and evidence stay in
-//! memory in Phase 01.1; persisting them is Phase 02 work and has its own
-//! shape in [`crate::sessions::SessionRecord`].
+//! Session metadata lives in a separate, versioned file beside preferences.
 //!
 //! The file is a short `key = value` list rather than a serialized structure:
 //! it stays readable, needs no schema migration for a renamed field, and an
@@ -165,6 +163,12 @@ impl Preferences {
             let _ = std::fs::create_dir_all(parent);
         }
         let _ = std::fs::write(path, body);
+    }
+
+    pub fn session_metadata_path(&self) -> Option<PathBuf> {
+        self.path
+            .as_ref()
+            .map(|p| p.with_file_name("sessions-v1.json"))
     }
 
     /// The file this instance writes to.

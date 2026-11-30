@@ -1,6 +1,47 @@
 # Development status
 
-## Current checkpoint — owner authorized Phase 02
+## Current checkpoint — Phase 02 ready for owner review
+
+2026-11-30 · `codex/phase-02-agent-harness` · Apple Silicon macOS, Rust 1.100.1. The branch starts at the published Phase 01.1 checkpoint `292faa5`. The CLI and desktop run the same bounded read-only agent. The desktop streams fixture answers, displays the actual run activity and cancels a pending run on Stop. Session metadata survives restart. A free-form title, conversation or draft stays in memory. [Native activity frame](reviews/phase-02-run-activity.png) · [Provider and persistence decision](adr/0004-bounded-runs-and-local-provider.md)
+
+| Verification | Outcome |
+| --- | --- |
+| `cargo fmt --all -- --check` and `cargo fmt --manifest-path desktop/Cargo.toml --all -- --check` | Passed |
+| `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` | Passed |
+| `cargo clippy --manifest-path desktop/Cargo.toml --all-targets --features capture --locked --offline -- -D warnings` | Passed |
+| `cargo test --workspace --locked --offline` | Ten passed, including seven runtime tests and the HTTP adapter contract |
+| `cargo test --manifest-path desktop/Cargo.toml --locked --offline` | 29 passed, including native streaming, scrolling, session switching, Stop and metadata recovery |
+| `cargo run --locked --offline -p klyro-cli` | Printed the fixture read, synthetic readiness answer and successful terminal event |
+| `cargo build --workspace --release --locked --offline` and `cargo build --release --manifest-path desktop/Cargo.toml --locked --offline` | Both passed |
+| `cargo check --manifest-path desktop/Cargo.toml --features hot-reload --locked --offline` | Passed |
+| `cargo tree --workspace --locked --offline` | Headless graph is independent of GPUI |
+| `cargo run --manifest-path desktop/Cargo.toml --features capture --locked --offline -- --capture <temporary-directory>` | Rendered native frames. After fixing the clipped terminal row, a second capture shows the entire expanded activity list. |
+
+**Live provider limit.** The CLI's opt-in Ollama adapter passed offline HTTP tests. A live model run requires an explicit operator opt-in and a running local model. This review used synthetic data throughout.
+
+**Exact next action:** Owner reviews Phase 02. In **Checkout rollout**, send a prompt and expand **Run activity**. Send another and press Stop. Review ADR 0004 before deciding whether to authorize Phase 03.
+
+## Previous checkpoint — Phase 02 provider transport and native review
+
+The opt-in adapter sends a fixed synthetic question and fixture to a local Ollama endpoint. Its production HTTP connection and decoder passed an in-memory protocol test covering the request, token counts, 401 and redirect responses, malformed and incomplete JSON, and a response over the 32 KiB limit. Both formatting and headless strict Clippy passed. Ten headless tests and the default CLI smoke passed. Live inference has not been exercised.
+
+The native activity disclosure exposed a scrolling regression when a run added its first row. The desktop now requests a bottom scroll when the runtime changes that row.
+
+**Exact next action:** Re-run the native interaction suite, review the native activity frame and verify the optimized build before publishing.
+
+## Previous checkpoint — Phase 02 desktop integration
+
+Desktop Send now runs the shared provider and typed fixture tool. Paragraph events update the originating turn. Stop, session deletion and window teardown cancel in-flight work. Metadata writes run off the UI thread and use a locked, atomically replaced catalog. The native test suite passed all 28 cases, including the saved catalog round trip, privacy exclusions, unreadable-file preservation, simulated clock progression and cancellation after session switching.
+
+**Exact next action:** Verify the opt-in local model HTTP contract and failure cases offline, check release builds and headless independence, then publish the phase review.
+
+## Previous checkpoint — Phase 02 headless runtime
+
+Phase 01.1 is published at `292faa5` on `origin/phase-01-1-session-management`. Phase 02 is on `codex/phase-02-agent-harness`. The CLI and agent crate now share an asynchronous run contract. Six offline runtime tests cover ordering and session/turn correlation, unknown and write tool denial, deadlines inside provider and tool waits, cancellation during a read, step and byte budgets, and credential-shaped output. All eight headless tests passed with `cargo test --workspace --offline`.
+
+**Exact next action:** Route desktop Send and Stop through the runtime, persist only safe session metadata, and exercise the opt-in provider transport against a test server.
+
+## Previous checkpoint — owner authorized Phase 02
 
 On 2026-11-30 the owner accepted advancing from the Phase 01.1 checkpoint and requested publication of the session management branch. Re-ran the locked offline suites on that branch. All 26 desktop and four headless tests passed, including inline references and picker navigation. The review frames and earlier visual limitations remain in the review directory.
 

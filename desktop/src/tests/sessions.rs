@@ -39,7 +39,7 @@ fn a_new_chat_can_resolve_one_attached_deployment_or_offer_a_choice() {
     let mut ids = SessionIds::default();
     let mut worker = Session::empty(ids.allocate(), String::new());
     assert!(matches!(worker.submit(&prompt), RunState::Reading));
-    assert_eq!(worker.turns[0].answer, Some(SAMPLES[1].answer));
+    assert_eq!(worker.sample_answer(prompt.mode), Some(SAMPLES[1].answer));
     assert!(matches!(worker.turns[0].state, RunState::Reading));
     prompt.text.push_str(" and @checkout-api");
     prompt.context.push(ContextMention {
@@ -54,7 +54,10 @@ fn a_new_chat_can_resolve_one_attached_deployment_or_offer_a_choice() {
     prompt.text = "QUEUE-WORKER".into();
     prompt.context.clear();
     assert!(matches!(ambiguous.submit(&prompt), RunState::Reading));
-    assert_eq!(ambiguous.turns[1].answer, Some(SAMPLES[1].answer));
+    assert_eq!(
+        ambiguous.sample_answer(prompt.mode),
+        Some(SAMPLES[1].answer)
+    );
 }
 
 /// commands on one workspace, with the sidebar's grouping checked after each

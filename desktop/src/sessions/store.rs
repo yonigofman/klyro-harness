@@ -31,6 +31,10 @@ impl SessionStore {
         }
     }
 
+    pub(super) fn last_id(&self) -> u64 {
+        self.ids.0
+    }
+
     pub fn is_empty(&self) -> bool {
         self.sessions.is_empty()
     }

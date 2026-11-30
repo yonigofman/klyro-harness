@@ -113,7 +113,9 @@ fn navigate_compose_and_resize(cx: &mut TestAppContext) {
                 .turns
                 .extend((0..24).map(|_| crate::sessions::Turn {
                     prompt: prompt.clone(),
-                    answer: Some("Test fixture."),
+                    answer: Some("Test fixture.".into()),
+                    activity: vec![],
+                    activity_expanded: false,
                     state: crate::sessions::RunState::Complete,
                 }));
             cx.notify();

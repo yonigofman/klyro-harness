@@ -8,6 +8,7 @@
 //! owns only what the window itself needs — which session is open, what is
 //! visible, and where focus is.
 mod commands;
+mod execution;
 mod inspector;
 mod layout;
 mod palette;
@@ -17,14 +18,17 @@ mod transcript;
 use crate::actions::FocusComposer;
 use crate::composer::{AgentComposer, ComposerEvent, SAMPLE_MODELS};
 use crate::prefs;
-use crate::sessions::{RunState, Session, SessionId, SessionIds, SessionStore, State};
+use crate::sessions::{
+    MetadataWriter, RunState, Session, SessionId, SessionIds, SessionStore, State,
+};
 use crate::ui::Brand;
 use gpui_kit::component::{
     command::CommandState,
     input::{InputEvent as FieldEvent, InputState},
 };
 use gpui_kit::{prelude::*, *};
-use std::time::Duration;
+use klyro_agent::CancellationToken;
+use std::collections::HashMap;
 
 /// The session being renamed in the sidebar, and the input that holds the
 /// pending title.
@@ -35,6 +39,8 @@ struct Rename {
 
 pub struct Workspace {
     store: SessionStore,
+    runs: HashMap<SessionId, CancellationToken>,
+    metadata: Option<MetadataWriter>,
     /// One composer per session, in the store's order. A composer keeps its
     /// session's unsent draft and local model settings while another session
     /// is open.
@@ -57,13 +63,33 @@ impl Workspace {
     /// The window's own entry point: the saved preferences plus either the
     /// recorded fixtures or an empty workspace.
     pub fn launch(empty: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let mut ids = SessionIds::default();
-        let sessions = if empty {
-            Vec::new()
-        } else {
-            crate::fixtures::sessions(&mut ids)
-        };
-        Self::with_sessions(SessionStore::new(sessions, ids), window, cx)
+        let persisted = prefs::get(cx)
+            .session_metadata_path()
+            .filter(|_| !empty)
+            .and_then(|path| match MetadataWriter::open(path) {
+                Ok(parts) => Some(parts),
+                Err(_) => {
+                    eprintln!(
+                        "Klyro could not open session metadata. This window is in memory only."
+                    );
+                    None
+                }
+            });
+        let (metadata, restored) = persisted
+            .map(|(writer, store)| (Some(writer), store))
+            .unwrap_or_default();
+        let store = restored.unwrap_or_else(|| {
+            let mut ids = SessionIds::default();
+            let sessions = if empty {
+                vec![]
+            } else {
+                crate::fixtures::sessions(&mut ids)
+            };
+            SessionStore::new(sessions, ids)
+        });
+        let mut workspace = Self::with_sessions(store, window, cx);
+        workspace.metadata = metadata;
+        workspace
     }
 
     /// Builds a workspace over an existing store. Tests use this to start from
@@ -77,7 +103,7 @@ impl Workspace {
             })
             .collect::<Vec<_>>();
         let start_focus = cx.focus_handle();
-        if let Some(first) = composers.first() {
+        if let Some(first) = composers.get(store.active_index()) {
             first.read(cx).editor.focus_handle(cx).focus(window, cx);
         } else {
             start_focus.focus(window, cx);
@@ -87,6 +113,8 @@ impl Workspace {
             .detach();
         Self {
             composers,
+            runs: HashMap::new(),
+            metadata: None,
             rail: prefs::get(cx).sidebar_collapsed(),
             show_evidence: prefs::get(cx).inspector_visible(),
             store,
@@ -127,8 +155,10 @@ impl Workspace {
         };
         if let Some(session) = self.store.active_mut() {
             session.submit(&prompt);
+            let answer = session.sample_answer(prompt.mode);
             if let Some(turn) = session.turns.last_mut() {
                 turn.state = crate::sessions::RunState::Complete;
+                turn.answer = answer.map(str::to_owned);
             }
         }
         self.scroll.scroll_to_bottom();
@@ -180,11 +210,17 @@ impl Workspace {
         self.composers.get(self.store.index_of(session)?)
     }
 
+    fn save_metadata(&self) {
+        if let Some(writer) = &self.metadata {
+            writer.checkpoint(&self.store);
+        }
+    }
+
     fn active_id(&self) -> Option<SessionId> {
         self.store.active_id()
     }
 
-    /// Wires one session's composer to the simulated run loop. The closure
+    /// Wires one session's composer to the fixture-backed runtime. The closure
     /// resolves its session by identity, because pinning and deletion change
     /// the row order.
     fn make_composer(
@@ -207,26 +243,32 @@ impl Workspace {
                     ComposerEvent::Send(prompt) => {
                         let entry = this.store.get_mut(index).expect("the session exists");
                         let turn = entry.turns.len();
-                        let state = entry.submit(prompt);
+                        entry.submit(prompt);
+                        let run_id = klyro_agent::RunId {
+                            session: session.get(),
+                            turn: entry.turn_count,
+                        };
                         let title = entry.title.clone();
-                        let named = turn == 0 && !entry.show_opening;
+                        let named = entry.turn_count == 1 && !entry.show_opening;
+                        let fixture = entry.sample_answer(prompt.mode);
+                        this.save_metadata();
                         if named && active {
                             window.set_window_title(&format!("{title} · Klyro"));
                         }
                         if active {
                             this.scroll.scroll_to_bottom();
                         }
-                        if state == RunState::Complete {
+                        if let Some(fixture) = fixture {
+                            this.start_run(session, turn, run_id, prompt.text.clone(), fixture, cx);
+                        } else {
                             composer.update(cx, |composer, cx| {
                                 composer.running = false;
                                 cx.notify();
                             });
-                            cx.notify();
-                            return;
                         }
-                        Self::advance_turn(session, turn, cx);
                     }
                     ComposerEvent::Stop => {
+                        this.cancel_run(session);
                         if let Some(turn) = this
                             .store
                             .get_mut(index)
@@ -247,49 +289,6 @@ impl Workspace {
         composer
     }
 
-    /// Moves a simulated turn from reading to streaming to complete, unless it
-    /// was stopped or its session was deleted.
-    fn advance_turn(session: SessionId, turn: usize, cx: &mut Context<Self>) {
-        cx.spawn(async move |this, cx| {
-            for (delay, state) in [(850, RunState::Streaming), (1650, RunState::Complete)] {
-                cx.background_executor()
-                    .timer(Duration::from_millis(delay))
-                    .await;
-                let running = this.update(cx, |this, cx| {
-                    let Some(index) = this.store.index_of(session) else {
-                        return false;
-                    };
-                    let Some(entry) = this
-                        .store
-                        .get_mut(index)
-                        .and_then(|session| session.turns.get_mut(turn))
-                    else {
-                        return false;
-                    };
-                    if entry.state == RunState::Stopped {
-                        return false;
-                    }
-                    entry.state = state;
-                    if state == RunState::Complete {
-                        this.composers[index].update(cx, |composer, cx| {
-                            composer.running = false;
-                            cx.notify()
-                        });
-                    }
-                    if index == this.store.active_index() {
-                        this.scroll.scroll_to_bottom();
-                    }
-                    cx.notify();
-                    true
-                });
-                if !matches!(running, Ok(true)) {
-                    break;
-                }
-            }
-        })
-        .detach();
-    }
-
     fn select(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         if !self.store.set_active(index) {
             return;
@@ -297,6 +296,7 @@ impl Workspace {
         if let Some(composer) = self.composers.get(index) {
             composer.update(cx, |composer, cx| composer.close_picker(cx));
         }
+        self.save_metadata();
         self.rename = None;
         window.set_window_title(&format!("{} · Klyro", self.active_session().title));
         self.events_tab = false;

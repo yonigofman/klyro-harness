@@ -5,7 +5,9 @@
 use super::{Rename, Workspace};
 use crate::actions::{FocusComposer, NewSession, ToggleSidebar};
 use crate::prefs;
-use crate::sessions::{SessionId, SessionRecord, State};
+#[cfg(test)]
+use crate::sessions::SessionRecord;
+use crate::sessions::{SessionId, State};
 use crate::ui;
 use gpui_kit::component::{
     ActiveTheme, ThemeMode, WindowExt,
@@ -33,6 +35,7 @@ impl Workspace {
     /// Pins or unpins a session. Pinning is reversible, so it commits at once.
     pub(crate) fn toggle_pin(&mut self, session: SessionId, cx: &mut Context<Self>) {
         if self.store.toggle_pin(session).is_some() {
+            self.save_metadata();
             cx.notify();
         }
     }
@@ -183,12 +186,14 @@ impl Workspace {
                     .successor(session, &self.filter_query(cx), SystemTime::now())
             })
             .flatten();
+        self.cancel_run(session);
         self.store.remove(session);
         self.composers.remove(index);
         if self.rename.as_ref().is_some_and(|r| r.session == session) {
             self.rename = None;
         }
         if self.store.is_empty() {
+            self.save_metadata();
             self.start_focus.focus(window, cx);
             window.set_window_title("Klyro");
             cx.notify();
@@ -200,11 +205,8 @@ impl Workspace {
         self.select(next, window, cx);
     }
 
-    /// What Phase 02 persists for this workspace: every session with its
-    /// pinned state, timestamps and unsent draft. Phase 01.1 keeps the
-    /// collection in memory, so this is exercised by tests rather than by a
-    /// writer.
-    #[cfg_attr(not(test), allow(dead_code))]
+    /// Full in-memory snapshots used to verify duplication, including unsent drafts.
+    #[cfg(test)]
     pub fn records(&self, cx: &App) -> Vec<SessionRecord> {
         self.store
             .all()

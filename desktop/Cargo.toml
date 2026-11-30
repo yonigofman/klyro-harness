@@ -15,6 +15,10 @@ hot-reload = ["dep:gpui-pre", "gpui-pre/hot-reload"]
 capture = ["gpui-kit/test-support", "dep:image"]
 
 [dependencies]
+klyro-agent = { path = "../crates/agent" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tempfile = "3"
 # Local calendar days for the sidebar's recency grouping. Already compiled in
 # this graph through GPUI; no vendor-specific runtime dependency is added.
 chrono = { version = "0.4", default-features = false, features = ["clock"] }

@@ -179,6 +179,8 @@ impl Shots {
         })?;
         cx.background_executor().timer(Duration::from_secs(3)).await;
         self.shot(empty_window, "inline-mention-sent", cx).await?;
+        cx.update(|cx| empty.update(cx, |workspace, cx| workspace.toggle_run_activity(0, cx)));
+        self.shot(empty_window, "run-activity", cx).await?;
 
         // The collapsed rail at the minimum window size.
         let (compact, _) = cx.update(|cx| open(COMPACT, false, cx));

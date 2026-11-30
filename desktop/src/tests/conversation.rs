@@ -119,3 +119,45 @@ fn new_chat_alignment_and_sample_selection(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("ctrl-pageup ctrl-pagedown");
     assert!(cx.debug_bounds("reply-1").is_some());
 }
+
+#[gpui_kit::test]
+fn run_activity_and_streamed_paragraphs_follow_the_original_turn(cx: &mut TestAppContext) {
+    use klyro_agent::EventKind;
+    use std::time::Duration;
+    let (shell, mut harness) = workspace(cx);
+    let cx = &mut harness;
+    cx.simulate_input("Explain the sample");
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    let disclosure = cx.debug_bounds("run-activity-0").unwrap();
+    cx.simulate_click(disclosure.center(), Modifiers::none());
+    cx.executor().advance_clock(Duration::from_millis(900));
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let turn = &shell.read(cx).sessions().all()[0].turns[0];
+        assert!(turn.activity_expanded);
+        assert_eq!(
+            turn.output(),
+            crate::fixtures::SAMPLES[0].answer.split("\n\n").next()
+        );
+        assert_eq!(turn.activity[2].kind, EventKind::Read("fixture.read"));
+    });
+    cx.simulate_keystrokes("ctrl-pagedown");
+    cx.executor().advance_clock(Duration::from_secs(2));
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let sessions = shell.read(cx).sessions();
+        let turn = &sessions.all()[0].turns[0];
+        assert_eq!(turn.output(), Some(crate::fixtures::SAMPLES[0].answer));
+        assert_eq!(
+            turn.activity.last().unwrap().kind,
+            EventKind::Finished(Ok(()))
+        );
+        assert!(
+            turn.activity
+                .iter()
+                .all(|e| e.run.session == sessions.all()[0].id.get() && e.run.turn == 1)
+        );
+        assert!(sessions.all()[1].turns.is_empty());
+    });
+}

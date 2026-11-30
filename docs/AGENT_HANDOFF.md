@@ -38,4 +38,4 @@ A phase is complete only when every applicable acceptance criterion has evidence
 
 ## Current handoff
 
-The owner authorized Phase 02 on 2026-11-30. Start with the first checkpoint in [development status](STATUS.md) for the current branch, verification and exact next action. Preserve the reviewed desktop interactions. The [roadmap](ROADMAP.md) defines the agent harness acceptance criteria.
+Phase 02 is the latest authorized phase. Read the first checkpoint in [development status](STATUS.md) for the review gate, test evidence and exact next action. [ADR 0004](adr/0004-bounded-runs-and-local-provider.md) records the provider and persistence decisions for owner review.

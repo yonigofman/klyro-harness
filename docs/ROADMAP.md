@@ -1,6 +1,6 @@
 # Klyro implementation roadmap
 
-The owner authorized Phase 02 on 2026-11-30. Phase 01.1 evidence is in the [review frames](reviews/phase-01-1/README.md), [design sprint review](reviews/phase-01-design-excellence.md) and [engineering audit](reviews/phase-01-final-audit.md). See [development status](STATUS.md). Only phases 00–05 are the MVP. Later phases require explicit review. This document supersedes the older milestone ordering in docs/architecture.md.
+Phase 02 is ready for owner review on `codex/phase-02-agent-harness`. Phase 01.1 evidence is in the [review frames](reviews/phase-01-1/README.md), [design sprint review](reviews/phase-01-design-excellence.md) and [engineering audit](reviews/phase-01-final-audit.md). See [development status](STATUS.md). Only phases 00–05 are the MVP. Later phases require explicit review. This document supersedes the older milestone ordering in docs/architecture.md.
 
 ## Phase 00 — Foundation validation
 
@@ -73,16 +73,18 @@ Owner-approved follow-up to the existing unpushed desktop implementation. Do not
 **Goal:** Create a provider-neutral asynchronous runtime.
 
 ### Deliverables
-- [ ] Introduce async provider and tool contracts, typed input/output, correlated events and session lifecycle.
-- [ ] Bound execution by steps, duration, output size and cancellation; surface provider/tool errors without leaking credentials.
-- [ ] Implement deterministic mock provider plus one real opt-in provider selected through an ADR; local credential handling, redaction and documented data transmission.
-- [ ] Connect the desktop conversation to streamed mock events and optionally real provider; persist sanitized session metadata locally.
+- [x] Introduce async provider and tool contracts, typed input/output, correlated events and session lifecycle.
+- [x] Bound execution by steps, duration, output size and cancellation; surface provider/tool errors without leaking credentials.
+- [x] Implement deterministic mock provider plus one real opt-in provider selected through an ADR; local credential handling, redaction and documented data transmission.
+- [x] Connect the desktop conversation to streamed mock events and optionally real provider; persist sanitized session metadata locally.
 
 ### Acceptance criteria
-- [ ] Offline tests cover ordering, timeout, cancellation, unknown tools and blocked writes
-- [ ] Provider errors visible without leaking secrets; no API key required for tests
-- [ ] No blocking network calls on UI thread
-- [ ] Real provider smoke test only with explicit credentials/consent; otherwise documented as untested
+- [x] Offline tests cover ordering, timeout, cancellation, unknown tools and blocked writes
+- [x] Provider errors visible without leaking secrets; no API key required for tests
+- [x] No blocking network calls on UI thread
+- [x] Real provider smoke test only with explicit credentials/consent; otherwise documented as untested
+
+The desktop streams deterministic fixture runs. The CLI’s opt-in Ollama transport passed offline protocol tests. Live inference awaits operator opt-in. [ADR 0004](adr/0004-bounded-runs-and-local-provider.md) · [Native run activity](reviews/phase-02-run-activity.png)
 
 **Out of scope:** No arbitrary shell tool or destructive operations. Do not claim real provider support if only mocked.
 

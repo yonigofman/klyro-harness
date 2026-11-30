@@ -13,7 +13,15 @@ With the toolchain installed, run the baseline checks and demo from the reposito
     cargo test --workspace --locked
     cargo run --locked --offline -p klyro-cli
 
-The initial demo is offline and uses synthetic data. No credentials or cluster access are required.
+The default CLI and desktop runs use synthetic data and work offline. The CLI prints the ordered run events and answer. The desktop streams the reply, shows the fixture read under **Run activity**, and cancels the originating run when you press Stop. Runs share a 12-step limit, a 30-second deadline and a 32 KiB cumulative data budget.
+
+### Optional local model
+
+With Ollama running locally and `gemma3:1b` already installed, this command opts in to sending the built-in demo question and one synthetic workload observation to `127.0.0.1:11434/api/chat`.
+
+    cargo run --locked --offline -p klyro-cli -- --ollama-local
+
+The adapter uses the installed model and the local API without credentials. Desktop conversations stay in the app. The CLI reports token counts when Ollama returns them. The desktop model picker continues to use mock models. The adapter has offline HTTP contract coverage. Live inference awaits an operator smoke test. [Runtime and provider decision](docs/adr/0004-bounded-runs-and-local-provider.md)
 
 ## Native desktop demo
 
@@ -23,7 +31,7 @@ From a macOS graphical session on a Metal-capable Mac with Command Line Tools an
 
 Open **Checkout rollout**, expand **2 recorded tool calls** and click `deployment.get` or `events.list` to inspect its local evidence. Drag the inspector divider to resize it. **Worker restarts** demonstrates error recovery with **Reload sample**. Click **New session** to start a conversation. Its first prompt becomes the title. Choose a recorded sample in the thread, type its workload name, or attach its deployment with @ to inspect the fixture in that session.
 
-The agent composer accepts multiline prompts. Enter sends, Shift+Enter inserts a line and Escape closes suggestions or stops a simulation from the editor. Type `@`, choose a sample workload and press Enter to insert its tag at the caret. Continue the sentence, for example `@checkout-api has a problem`. Type `/` for skills and commands. The paperclip opens **Attach context** above the composer. Use ← and → to cycle through All, Files, Resources, Logs and Metrics while keeping your search and attachments. Use ↑ and ↓ to move between results, Enter to toggle one and Escape to return to the draft. Recent selections stay within the session. Worker restarts includes a recoverable mock catalog read failure. Backspace immediately after a tag removes that occurrence. Toggling a checked resource off in the paperclip picker removes its occurrences from the draft. Search the mock model picker for **Swift** to try a model with fixed reasoning. Each session retains its draft, controls and conversation until the app closes.
+The agent composer accepts multiline prompts. Enter sends, Shift+Enter inserts a line and Escape closes suggestions or stops a simulation from the editor. Type `@`, choose a sample workload and press Enter to insert its tag at the caret. Continue the sentence, for example `@checkout-api has a problem`. Type `/` for skills and commands. The paperclip opens **Attach context** above the composer. Use ← and → to cycle through All, Files, Resources, Logs and Metrics while keeping your search and attachments. Use ↑ and ↓ to move between results, Enter to toggle one and Escape to return to the draft. Recent selections stay within the session. Worker restarts includes a recoverable mock catalog read failure. Backspace immediately after a tag removes that occurrence. Toggling a checked resource off in the paperclip picker removes its occurrences from the draft. Search the mock model picker for **Swift** to try a model with fixed reasoning. Each session retains its draft, controls and conversation until the app closes. On restart, Klyro restores session IDs, the selected session, pins, activity dates and known fixture links from `sessions-v1.json` beside preferences. Free-form titles, prompts, drafts and replies stay in memory. Restored sessions use their fixture name or session number.
 
 ### Managing sessions
 
@@ -45,7 +53,7 @@ The development command runs the following from `desktop/`:
 
 GPUI Kit 0.12.0 resolves gpui-pre 0.3.15. The backend includes the Subsecond render boundaries and dev-server client from Zed's GPUI hot reload work. The optional Cargo feature enables them on the existing backend. GPUI activates the client only with debug assertions on supported platforms. Ordinary builds and `cargo build --release --manifest-path desktop/Cargo.toml --locked` omit the feature and its dependencies. [Upstream implementation](https://github.com/zed-industries/zed/pull/65738)
 
-The launcher recognizes macOS, Linux and Windows POSIX shells (MSYS/MinGW). Only Apple Silicon macOS was exercised. DX 0.7.10 can also crash while loading a patch to a larger view. If the host or installed DX version is unsupported, DX exits with an error, or its log reports a native child crash, the launcher uses watchexec to rebuild and restart on changes to Rust sources, assets, the manifest or the lockfile. Use `just dev-watch` directly when an edit requires a fresh process. A restart clears in-memory sessions. Ctrl+C stops the active development command. Both recipes also run directly through `scripts/dev.sh` and `scripts/dev.sh --watch`.
+The launcher recognizes macOS, Linux and Windows POSIX shells (MSYS/MinGW). Only Apple Silicon macOS was exercised. DX 0.7.10 can also crash while loading a patch to a larger view. If the host or installed DX version is unsupported, DX exits with an error, or its log reports a native child crash, the launcher uses watchexec to rebuild and restart on changes to Rust sources, assets, the manifest or the lockfile. Use `just dev-watch` directly when an edit requires a fresh process. A restart clears in-memory conversation content and restores saved session metadata. Ctrl+C stops the active development command. Both recipes also run directly through `scripts/dev.sh` and `scripts/dev.sh --watch`.
 
 ### Component gallery and review frames
 

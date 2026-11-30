@@ -190,7 +190,7 @@ impl SettingsWindow {
             .group(catalog)
             .group(unavailable(
                 "Providers",
-                "A real provider arrives in Phase 02 behind a vendor-neutral interface. No API key is stored or required here.",
+                "The desktop uses local fixtures. The CLI can send its built-in demo to a local Ollama model.",
                 "Add a provider…",
             ))
     }
@@ -274,7 +274,7 @@ impl SettingsWindow {
             )
             .group(unavailable(
                 "Execution",
-                "Turns are replayed from local fixtures. Phase 02 connects a real asynchronous runtime.",
+                "The runtime reads a local fixture and streams its reply. Stop cancels the active run.",
                 "Run a live turn",
             ))
     }
@@ -362,7 +362,7 @@ impl SettingsWindow {
             ))
             .group(unavailable(
                 "Transport",
-                "Tool servers are introduced with the agent harness in Phase 02, behind the same policy as built-in tools.",
+                "External tool servers are planned for a later phase. The current runtime reads built-in fixtures.",
                 "Add a server…",
             ))
     }

@@ -99,3 +99,50 @@ pub fn tool_calls(
             ),
         )
 }
+
+/// The actual runtime lifecycle for this turn. Recorded evidence retains its own disclosure.
+pub fn run_activity(
+    index: usize,
+    events: &[klyro_agent::Event],
+    expanded: bool,
+    toggle: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> impl IntoElement {
+    use klyro_agent::EventKind;
+    let button = Button::new(("run-activity", index))
+        .small()
+        .ghost()
+        .debug_selector(move || format!("run-activity-{index}"))
+        .icon(if expanded {
+            Glyph::ChevronDown
+        } else {
+            Glyph::ChevronRight
+        })
+        .label("Run activity")
+        .aria_expanded(expanded)
+        .on_click(toggle);
+    v_flex().items_start().child(button).when(expanded, |view| {
+        view.child(
+            v_flex()
+                .pl_3()
+                .gap_1()
+                .children(events.iter().filter_map(|event| {
+                    let label = match &event.kind {
+                        EventKind::Started => "Started".to_owned(),
+                        EventKind::Requested(name) => {
+                            format!("Requested {}", name.unwrap_or("unknown tool"))
+                        }
+                        EventKind::Denied => "Read denied".to_owned(),
+                        EventKind::Read(name) => format!("Read {name}"),
+                        EventKind::Finished(Ok(())) => "Finished".to_owned(),
+                        EventKind::Finished(Err(error)) => error.to_string(),
+                        EventKind::Usage(counts) => {
+                            format!("{} input · {} output tokens", counts.input, counts.output)
+                        }
+                        EventKind::AnswerDelta(_) => return None,
+                    };
+                    Some(caption(label, cx))
+                })),
+        )
+    })
+}

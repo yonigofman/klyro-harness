@@ -6,3 +6,8 @@ rust-version.workspace = true
 
 [dependencies]
 klyro-policy.workspace = true
+async-io = "2"
+async-trait = "0.1"
+futures = "0.3"
+thiserror = "2"
+tokio-util = "0.7"

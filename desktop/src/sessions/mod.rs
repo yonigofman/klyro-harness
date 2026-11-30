@@ -3,10 +3,7 @@
 //! populate a local workspace are in [`crate::fixtures`].
 //!
 //! The workspace keeps sessions in creation order and addresses them by
-//! [`SessionId`]. Phase 01.1 holds the collection in memory; [`SessionRecord`]
-//! is the shape Phase 02 persists, assembled from this model plus the
-//! composer's own [`Draft`](crate::composer::Draft) so no field is stored
-//! twice.
+//! [`SessionId`]. Only the allowlisted metadata in `metadata` crosses the disk boundary.
 use std::time::{Duration, SystemTime};
 
 /// Stable identity for one investigation. Element IDs, menus and persistence
@@ -107,12 +104,15 @@ pub enum RunState {
     Streaming,
     Complete,
     Stopped,
+    Failed,
 }
 
 #[derive(Clone)]
 pub struct Turn {
     pub prompt: crate::composer::Prompt,
-    pub answer: Option<&'static str>,
+    pub activity: Vec<klyro_agent::Event>,
+    pub activity_expanded: bool,
+    pub answer: Option<String>,
     pub state: RunState,
 }
 
@@ -127,12 +127,10 @@ pub struct Session {
     pub snapshot: Option<&'static Snapshot>,
     pub state: State,
     pub turns: Vec<Turn>,
+    pub turn_count: u64,
 }
 
-/// One session as Phase 02 will store it: this model's fields plus the
-/// composer's unsent draft and local model settings. Nothing writes it yet;
-/// the shape exists so the in-memory model and the stored one cannot drift
-/// apart, and the tests assert it.
+/// In-memory session and composer snapshot used for duplication checks.
 #[cfg_attr(not(test), allow(dead_code))]
 #[derive(Clone)]
 pub struct SessionRecord {
@@ -148,21 +146,17 @@ pub struct SessionRecord {
 }
 
 impl Turn {
-    pub fn output(&self) -> Option<&'static str> {
-        let answer = self.answer?;
-        Some(match self.state {
-            RunState::Reading => "Reading the local fixture…",
-            // A partial Markdown answer is cut at a paragraph break, never
-            // mid-sentence, so the text view still renders valid blocks.
-            RunState::Streaming => answer.split_once("\n\n").map_or(answer, |(first, _)| first),
-            RunState::Stopped => "Simulation stopped.",
-            RunState::Complete => answer,
-        })
+    pub fn output(&self) -> Option<&str> {
+        match self.state {
+            RunState::Reading => Some("Reading the local fixture…"),
+            RunState::Stopped => Some("Simulation stopped."),
+            _ => self.answer.as_deref(),
+        }
     }
 }
 
 impl Session {
-    fn sample_answer(&self, mode: &str) -> Option<&'static str> {
+    pub(crate) fn sample_answer(&self, mode: &str) -> Option<&'static str> {
         let snapshot = self.snapshot?;
         Some(match self.state {
             State::Ready => snapshot.reply(mode),
@@ -187,6 +181,7 @@ impl Session {
             snapshot: None,
             state: State::Empty,
             turns: vec![],
+            turn_count: 0,
         }
     }
 
@@ -219,7 +214,18 @@ impl Session {
             show_opening: self.show_opening,
             snapshot: self.snapshot,
             state: self.state,
-            turns: self.turns.clone(),
+            turn_count: self.turn_count,
+            turns: self
+                .turns
+                .iter()
+                .cloned()
+                .map(|mut turn| {
+                    if matches!(turn.state, RunState::Reading | RunState::Streaming) {
+                        turn.state = RunState::Stopped;
+                    }
+                    turn
+                })
+                .collect(),
             ..Self::empty(id, String::new())
         }
     }
@@ -239,7 +245,7 @@ impl Session {
         Recency::of(self.last_activity, now)
     }
 
-    /// What Phase 02 stores for this session, including the live draft.
+    /// Snapshot of the full in-memory session, including the live draft.
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn record(&self, draft: crate::composer::Draft) -> SessionRecord {
         SessionRecord {
@@ -255,7 +261,7 @@ impl Session {
     }
 
     pub fn submit(&mut self, prompt: &crate::composer::Prompt) -> RunState {
-        if !self.show_opening && self.turns.is_empty() {
+        if !self.show_opening && self.turn_count == 0 {
             let first_line = prompt.text.lines().next().unwrap_or_default();
             let mut chars = first_line.trim().chars();
             self.title = chars.by_ref().take(48).collect();
@@ -276,14 +282,16 @@ impl Session {
                 self.use_sample(sample);
             }
         }
-        let answer = self.sample_answer(prompt.mode);
-        let state = if answer.is_some() {
+        let state = if self.sample_answer(prompt.mode).is_some() {
             RunState::Reading
         } else {
             RunState::Complete
         };
+        self.turn_count += 1;
         self.turns.push(Turn {
-            answer,
+            answer: None,
+            activity: Vec::new(),
+            activity_expanded: false,
             prompt: prompt.clone(),
             state,
         });
@@ -294,7 +302,7 @@ impl Session {
     pub fn choose_sample(&mut self, sample: &'static Snapshot) {
         self.use_sample(sample);
         if let Some(turn) = self.turns.last_mut() {
-            turn.answer = Some(sample.reply(turn.prompt.mode));
+            turn.answer = Some(sample.reply(turn.prompt.mode).to_owned());
         }
         self.last_activity = SystemTime::now();
     }
@@ -315,5 +323,7 @@ impl Snapshot {
     }
 }
 
+mod metadata;
+pub use metadata::MetadataWriter;
 mod store;
 pub use store::{SessionGroup, SessionStore};
