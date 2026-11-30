@@ -17,5 +17,8 @@ Use the custom Klyro skills and DESIGN.md as project-specific authority. Prefer 
 
 ## Phased development
 
-Read docs/CODEX_HANDOFF.md, docs/PRODUCT.md, docs/ROADMAP.md and docs/STATUS.md before implementation. Work on the next explicitly approved phase only. Start with phase 00; update status with actual verification evidence and stop at the phase boundary for review. Record material decisions in docs/adr. Do not silently expand MVP scope.
+Read docs/AGENT_HANDOFF.md, docs/PRODUCT.md, docs/ROADMAP.md and docs/STATUS.md before implementation. Work on the next explicitly approved phase only. Start with phase 00; update status with actual verification evidence and stop at the phase boundary for review. Record material decisions in docs/adr. Do not silently expand MVP scope.
 
+## Cross-agent continuity
+
+These instructions apply to every coding agent, including Claude Code and Codex. Keep plans, decisions, progress and verification in repository files, not proprietary memory or chat history. At session start inspect git status, branch and diffs, then resume the active approved phase from docs/STATUS.md. Checkpoint after meaningful milestones, including the exact next action and any uncommitted work. Preserve existing changes; do not automatically commit, push or merge. Never require a particular model or vendor to develop Klyro. Runtime providers must also remain behind vendor-neutral interfaces.

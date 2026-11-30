@@ -2,6 +2,8 @@
 
 Next phase: **00 — Foundation validation**
 State: not started.
+Active approved phase: none; awaiting approval to begin phase 00.
+Next action: inspect the workspace and execute the phase 00 baseline checks once approved.
 
 ## Baseline
 
@@ -25,12 +27,16 @@ State: not started.
 | 06 | Deferred | Pending |
 | 07 | Deferred | Pending |
 
-## Update template
+## Checkpoint template (update during work, not just at phase end)
 
-- Phase / date / commit or PR:
+- Phase / date / branch / commit or PR:
+- Active task and approval scope:
+- Working tree / uncommitted changes:
+- Remaining checklist items:
 - Implemented:
 - Commands and results:
 - Screenshots or demo evidence:
 - Decisions / ADRs:
 - Blockers and remaining work:
-- Next proposed task:
+- Exact next action / files to inspect:
+- Next proposed phase (if complete):

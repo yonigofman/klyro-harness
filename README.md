@@ -30,5 +30,6 @@ The repository includes custom skills plus a pinned third-party skill pack. See 
 
 ## Development handoff
 
-Start with [Codex handoff](docs/CODEX_HANDOFF.md), [product brief](docs/PRODUCT.md), [roadmap](docs/ROADMAP.md) and [current status](docs/STATUS.md). Phase 00 is next.
+Start with [Coding agent handoff](docs/AGENT_HANDOFF.md), [product brief](docs/PRODUCT.md), [roadmap](docs/ROADMAP.md) and [current status](docs/STATUS.md). Phase 00 is next.
 
+Use Codex, Claude Code or another coding agent with repository access. Resume from docs/STATUS.md and the current Git working tree; no vendor-specific conversation history is required.

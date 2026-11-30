@@ -34,3 +34,7 @@ Klyro's AGENTS.md, DESIGN.md and local skills control architecture, visual ident
 - [iacavd/devops-security-agent-skills](https://github.com/iacavd/devops-security-agent-skills/tree/0365f57a079b1332f95cf26e31dd2d5332a8399f) — optional
 
 The previously suggested terraphim/terraphim-skills repository could not be resolved through GitHub, so it is not included. Other unverified recommendations are omitted. Review licensing before redistribution; local installation is not a grant of redistribution rights.
+
+## Cross-agent portability
+
+The canonical skill directory is .agents/skills. Coding agents that do not automatically discover it should read the relevant SKILL.md directly, or configure their native skill discovery locally. Do not maintain separate vendor-specific copies of the instructions. CLAUDE.md imports AGENTS.md; Codex and other agents can read AGENTS.md directly. Skill availability can differ between environments; record missing skills in the checkpoint rather than blocking unrelated development.
