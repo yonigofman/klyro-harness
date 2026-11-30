@@ -4,6 +4,12 @@
 
 The CLI and native desktop share the asynchronous agent runtime and read-only tool policy. Providers issue typed reads and produce answer blocks. The runtime correlates lifecycle, tool, usage and answer events and bounds the entire run. The desktop projects these events onto the originating session while the CLI prints them. Local Ollama transport is opt-in and linked only into the CLI. [Runtime and provider decision](adr/0004-bounded-runs-and-local-provider.md)
 
+### Native investigation results
+
+A provider can propose a result after a successful read. The agent charges the frame against the run budget and passes its revision to `klyro-genui`. The adapter validates the tree and its source and action bindings, then the runtime checks the decoded labels against its credential filter. The desktop receives the validated revision with its run identity. An invalid update leaves the last accepted revision visible and adds a rejection to run activity.
+
+Each desktop turn retains the local observation it used. The readiness metric and table rows come from the same snapshot as the evidence inspector. Selecting a pod sends its session, turn, revision, table ID and pod name to the workspace. The workspace rechecks the binding and evidence before changing the inspector. Generated views share GPUI Kit controls and the existing theme with static views. [Protocol and trust boundaries](adr/0005-native-result-surfaces.md)
+
 ## Desktop modules
 
 `desktop/src/main.rs` is an entry point and nothing else. Each module below owns one responsibility, and the dependency direction runs downward: a feature may use the domain and the shared UI layer, never another feature's internals.
@@ -23,7 +29,8 @@ The CLI and native desktop share the asynchronous agent runtime and read-only to
 | Window | `workspace/layout.rs` | The empty workspace, the header, the split between conversation and inspector |
 | Window | `workspace/sidebar.rs` | Session navigation: groups, filter, row menus, inline rename |
 | Window | `workspace/transcript.rs` | The conversation column, wiring the reusable components to this session |
-| Window | `workspace/inspector.rs` | The evidence inspector |
+| Window | `workspace/generated.rs` | Renders validated text, metric, table and column nodes and dispatches replica selections |
+| Window | `workspace/inspector.rs` | Deployment, pod and event evidence |
 | Window | `workspace/palette.rs` | The command palette and what each row runs |
 | Components | `conversation/` | Reusable turn presentation: prompt bubble, agent reply, Markdown and code, tool calls, run state, message actions. Takes data and callbacks, never the workspace |
 | Components | `composer/` | The retained prompt editor, its local model settings and its draft snapshot |

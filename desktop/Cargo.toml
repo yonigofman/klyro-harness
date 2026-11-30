@@ -15,6 +15,7 @@ hot-reload = ["dep:gpui-pre", "gpui-pre/hot-reload"]
 capture = ["gpui-kit/test-support", "dep:image"]
 
 [dependencies]
+klyro-genui = { path = "../crates/genui" }
 klyro-agent = { path = "../crates/agent" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

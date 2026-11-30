@@ -275,6 +275,7 @@ dependencies = [
  "async-io",
  "async-trait",
  "futures",
+ "klyro-genui",
  "klyro-policy",
  "thiserror",
  "tokio-util",
@@ -297,6 +298,10 @@ dependencies = [
 [[package]]
 name = "klyro-genui"
 version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "klyro-policy"

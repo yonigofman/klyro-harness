@@ -181,6 +181,29 @@ impl Shots {
         self.shot(empty_window, "inline-mention-sent", cx).await?;
         cx.update(|cx| empty.update(cx, |workspace, cx| workspace.toggle_run_activity(0, cx)));
         self.shot(empty_window, "run-activity", cx).await?;
+        cx.update(|cx| {
+            empty.update(cx, |workspace, cx| {
+                workspace.toggle_run_activity(0, cx);
+                let Some(session) = workspace.sessions().active_id() else {
+                    return;
+                };
+                workspace.inspect_replica(
+                    &crate::workspace::ReplicaIntent {
+                        session,
+                        turn: 0,
+                        revision: 2,
+                        table: "pods".into(),
+                        pod: "checkout-api-9db2",
+                    },
+                    cx,
+                );
+            })
+        });
+        self.shot(empty_window, "replica-inspector", cx).await?;
+        cx.update(|cx| ui::apply_mode(ThemeMode::Light, cx));
+        self.shot(empty_window, "replica-inspector-light", cx)
+            .await?;
+        cx.update(|cx| ui::apply_mode(ThemeMode::Dark, cx));
 
         // The collapsed rail at the minimum window size.
         let (compact, _) = cx.update(|cx| open(COMPACT, false, cx));

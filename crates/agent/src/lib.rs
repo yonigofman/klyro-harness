@@ -7,6 +7,7 @@ pub use async_trait::async_trait;
 pub use fixture::{FixtureProvider, FixtureTool};
 use futures::{FutureExt, select_biased};
 use klyro_policy::{Risk, allowed};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 pub use tokio_util::sync::CancellationToken;
 
@@ -70,6 +71,8 @@ pub enum EventKind {
     Denied,
     Read(&'static str),
     AnswerDelta(String),
+    Surface(Arc<klyro_genui::Surface>),
+    SurfaceRejected(klyro_genui::Rejection),
     Usage(TokenUsage),
     Finished(Result<(), Failure>),
 }
@@ -100,6 +103,10 @@ pub enum Step {
     },
     /// One complete Markdown block or group of blocks. The runtime supplies paragraph breaks.
     Paragraph(String),
+    Surface {
+        revision: u32,
+        patches: String,
+    },
     Usage(TokenUsage),
     Finish,
 }
@@ -149,6 +156,7 @@ pub async fn run(
             let question = budget.text(request.question)?;
             let mut observation = None;
             let mut answering = false;
+            let mut surface = klyro_genui::Surface::default();
             for n in 1..=limits.steps {
                 step = n;
                 if cancel.is_cancelled() {
@@ -185,6 +193,21 @@ pub async fn run(
                         let delta = format!("{prefix}{clean}");
                         emit(n, EventKind::AnswerDelta(delta));
                         answering = true;
+                    }
+                    Step::Surface { revision, patches } => {
+                        let clean = budget.text(&patches)?;
+                        let result = if matches!(observation, Some(Observation::Read(_))) {
+                            surface.apply_with_text_policy(revision, clean, |label| {
+                                privacy::redact(label) == label
+                            })
+                        } else {
+                            Err(klyro_genui::Rejection::MissingSource)
+                        };
+                        let event = match result {
+                            Ok(()) => EventKind::Surface(Arc::new(surface.clone())),
+                            Err(reason) => EventKind::SurfaceRejected(reason),
+                        };
+                        emit(n, event);
                     }
                     Step::Usage(counts) => emit(n, EventKind::Usage(counts)),
                     Step::Finish => return Ok(()),

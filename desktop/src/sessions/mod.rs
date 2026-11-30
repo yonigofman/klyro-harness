@@ -81,6 +81,11 @@ pub enum State {
     Empty,
 }
 
+#[derive(Clone, Copy)]
+pub struct Replica {
+    pub name: &'static str,
+    pub ready: bool,
+}
 pub struct Snapshot {
     pub title: &'static str,
     pub resource_id: &'static str,
@@ -92,8 +97,7 @@ pub struct Snapshot {
     pub answer: &'static str,
     pub event: &'static str,
     pub detail: &'static str,
-    pub pods: &'static [&'static str],
-    pub replicas: (usize, usize),
+    pub pods: &'static [Replica],
     /// The reads this finding came from, in the order they ran.
     pub tools: &'static [crate::conversation::ToolCall],
 }
@@ -109,6 +113,8 @@ pub enum RunState {
 
 #[derive(Clone)]
 pub struct Turn {
+    pub surface: Option<std::sync::Arc<klyro_genui::Surface>>,
+    pub evidence: Option<&'static Snapshot>,
     pub prompt: crate::composer::Prompt,
     pub activity: Vec<klyro_agent::Event>,
     pub activity_expanded: bool,
@@ -119,6 +125,7 @@ pub struct Turn {
 pub struct Session {
     pub id: SessionId,
     pub trace_expanded: bool,
+    pub selected_replica: Option<&'static str>,
     pub title: String,
     pub pinned: bool,
     pub created_at: SystemTime,
@@ -177,6 +184,7 @@ impl Session {
             created_at: now,
             last_activity: now,
             trace_expanded: false,
+            selected_replica: None,
             show_opening: false,
             snapshot: None,
             state: State::Empty,
@@ -289,6 +297,8 @@ impl Session {
         };
         self.turn_count += 1;
         self.turns.push(Turn {
+            surface: None,
+            evidence: self.snapshot.filter(|_| self.state == State::Ready),
             answer: None,
             activity: Vec::new(),
             activity_expanded: false,
@@ -308,12 +318,20 @@ impl Session {
     }
 
     fn use_sample(&mut self, sample: &'static Snapshot) {
+        self.selected_replica = None;
         self.snapshot = Some(sample);
         self.state = State::Ready;
     }
 }
 
 impl Snapshot {
+    pub fn readiness(&self) -> (usize, usize) {
+        (
+            self.pods.iter().filter(|pod| pod.ready).count(),
+            self.pods.len(),
+        )
+    }
+
     fn reply(&self, mode: &str) -> &'static str {
         if mode == "Plan" {
             "Inspect the workload readiness. Compare the event with the expected state and review the failing replica."

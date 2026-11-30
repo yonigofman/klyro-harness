@@ -1,6 +1,6 @@
 # Klyro implementation roadmap
 
-The owner approved Phase 02 and authorized Phase 03 on `codex/phase-03-generative-ui`. Phase 01.1 evidence is in the [review frames](reviews/phase-01-1/README.md), [design sprint review](reviews/phase-01-design-excellence.md) and [engineering audit](reviews/phase-01-final-audit.md). See [development status](STATUS.md). Only phases 00–05 are the MVP. Later phases require explicit review. This document supersedes the older milestone ordering in docs/architecture.md.
+Phase 03 is ready for owner review on `codex/phase-03-generative-ui`. Phase 01.1 evidence is in the [review frames](reviews/phase-01-1/README.md), [design sprint review](reviews/phase-01-design-excellence.md) and [engineering audit](reviews/phase-01-final-audit.md). See [development status](STATUS.md). Only phases 00–05 are the MVP. Later phases require explicit review. This document supersedes the older milestone ordering in docs/architecture.md.
 
 ## Phase 00 — Foundation validation
 
@@ -93,16 +93,18 @@ The desktop streams deterministic fixture runs. The CLI’s opt-in Ollama transp
 **Goal:** Validate a portable component protocol and render it natively.
 
 ### Deliverables
-- [ ] Compare current A2UI, OpenUI, json-render and OpenGenerativeUI source/specs: incremental updates, state, actions, native portability, licensing and complexity. Record ADR with spike evidence.
-- [ ] Retain internal renderer-neutral typed model; implement chosen adapter only after decision. Support text, metric, table, column and safe selection/action intents.
-- [ ] Enforce aggregate byte/node/depth limits, schema validation, stable IDs and trusted action routing; reject invalid updates without losing last valid state.
-- [ ] Implement native component rendering through the same klyro-ui and GPUI Kit primitives/theme used by static views, with fixture-driven examples; add source handles for future live data, not invented metrics. Avoid a parallel widget library.
+- [x] Compare current A2UI, OpenUI, json-render and OpenGenerativeUI source/specs: incremental updates, state, actions, native portability, licensing and complexity. Record ADR with spike evidence.
+- [x] Retain internal renderer-neutral typed model; implement chosen adapter only after decision. Support text, metric, table, column and safe selection/action intents.
+- [x] Enforce aggregate byte/node/depth limits, schema validation, stable IDs and trusted action routing; reject invalid updates without losing last valid state.
+- [x] Implement native component rendering through the same klyro-ui and GPUI Kit primitives/theme used by static views, with fixture-driven examples; add source handles for future live data, not invented metrics. Avoid a parallel widget library.
 
 ### Acceptance criteria
-- [ ] Malformed, oversized and unknown component payloads rejected
-- [ ] Streaming and update ordering tested; controls send typed intents only
-- [ ] Offline mock investigation renders interactive native surface
-- [ ] No generated scripts, shell commands or arbitrary styling
+- [x] Malformed, oversized and unknown component payloads rejected
+- [x] Streaming and update ordering tested; controls send typed intents only
+- [x] Offline mock investigation renders interactive native surface
+- [x] No generated scripts, shell commands or arbitrary styling
+
+**Owner review** · In Checkout rollout, send a prompt and select the unready replica to inspect its recorded pod evidence. The four-node catalog and both appearances are documented in the [adapter decision](adr/0005-native-result-surfaces.md), [dark capture](reviews/phase-03/replica-inspector.png) and [light capture](reviews/phase-03/replica-inspector-light.png). Phase 04 awaits owner authorization.
 
 **Out of scope:** No broad component catalog or production mutation controls yet.
 

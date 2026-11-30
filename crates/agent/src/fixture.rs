@@ -21,11 +21,21 @@ impl Tool for FixtureTool<'_> {
 pub struct FixtureProvider<F> {
     stage: usize,
     pause: F,
+    replica_surface: bool,
 }
 
 impl<F> FixtureProvider<F> {
+    pub fn with_replica_surface(mut self, enabled: bool) -> Self {
+        self.replica_surface = enabled;
+        self
+    }
+
     pub fn new(pause: F) -> Self {
-        Self { stage: 0, pause }
+        Self {
+            stage: 0,
+            pause,
+            replica_surface: false,
+        }
     }
 }
 
@@ -36,31 +46,44 @@ where
     T: Future<Output = ()> + Send,
 {
     async fn next(&mut self, _: &str, observation: Option<&Observation>) -> Result<Step, Failure> {
-        self.stage += 1;
-        if self.stage == 1 {
-            return Ok(Step::Read {
-                name: "fixture.read".into(),
-                input: ReadInput::SelectedFixture,
-            });
-        }
-        let Some(Observation::Read(reading)) = observation else {
-            return Err(Failure::Tool);
-        };
-        let (first, rest) = reading.0.split_once("\n\n").unwrap_or((&reading.0, ""));
-        match self.stage {
-            2 => {
-                (self.pause)(Duration::from_millis(850)).await;
-                Ok(Step::Paragraph(first.to_owned()))
+        loop {
+            self.stage += 1;
+            if self.stage == 1 {
+                return Ok(Step::Read {
+                    name: "fixture.read".into(),
+                    input: ReadInput::SelectedFixture,
+                });
             }
-            3 => {
-                (self.pause)(Duration::from_millis(1650)).await;
-                if rest.is_empty() {
-                    Ok(Step::Finish)
-                } else {
-                    Ok(Step::Paragraph(rest.to_owned()))
+            let Some(Observation::Read(reading)) = observation else {
+                return Err(Failure::Tool);
+            };
+            let (first, rest) = reading.0.split_once("\n\n").unwrap_or((&reading.0, ""));
+            match self.stage {
+                2 => {
+                    (self.pause)(Duration::from_millis(850)).await;
+                    return Ok(Step::Paragraph(first.to_owned()));
                 }
+                3 if self.replica_surface => {
+                    return Ok(Step::Surface {
+                        revision: 1,
+                        patches: klyro_genui::fixtures::SUMMARY.into(),
+                    });
+                }
+                3 => continue,
+                4 => {
+                    (self.pause)(Duration::from_millis(1650)).await;
+                    if !rest.is_empty() {
+                        return Ok(Step::Paragraph(rest.to_owned()));
+                    }
+                }
+                5 if self.replica_surface => {
+                    return Ok(Step::Surface {
+                        revision: 2,
+                        patches: klyro_genui::fixtures::TABLE.into(),
+                    });
+                }
+                _ => return Ok(Step::Finish),
             }
-            _ => Ok(Step::Finish),
         }
     }
 }

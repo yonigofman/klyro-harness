@@ -1,0 +1,2 @@
+{"op":"replace","path":"/elements/replicas","value":{"type":"Column","props":{},"children":["heading","readiness","pods"]}}
+{"op":"add","path":"/elements/pods","value":{"type":"Table","props":{"source":"replicas","onSelect":"inspectReplica"}}}

@@ -19,7 +19,7 @@ impl Budget {
 
 /// Suppress the whole value on a credential marker. This conservative filter is
 /// defense in depth. The network adapter additionally accepts only the built-in demo.
-fn redact(text: &str) -> &str {
+pub(super) fn redact(text: &str) -> &str {
     let lower = text.to_ascii_lowercase();
     let markers = [
         "authorization:",

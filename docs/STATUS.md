@@ -1,6 +1,39 @@
 # Development status
 
-## Current checkpoint — Phase 03 authorized
+## Current checkpoint — Phase 03 ready for owner review
+
+2026-11-30 · `codex/phase-03-generative-ui` · Apple Silicon macOS. A fixture investigation now streams a readiness count and a selectable replica table into the conversation. The count, row states and inspector share the turn’s recorded snapshot. Selecting `checkout-api-9db2` shows its namespace, readiness and HTTP 503 event. The protocol comparison, decision and trust boundaries are recorded in [ADR 0005](adr/0005-native-result-surfaces.md).
+
+| Verification | Outcome |
+| --- | --- |
+| `cargo fmt --all -- --check` and `cargo fmt --manifest-path desktop/Cargo.toml --all -- --check` | Both passed |
+| `cargo clippy --workspace --all-targets --locked --offline -- -D warnings` | Passed |
+| `cargo clippy --manifest-path desktop/Cargo.toml --all-targets --features capture --locked --offline -- -D warnings` | Passed |
+| `cargo test --workspace --locked --offline` | 14 passed, including invalid updates, retry, budget limits and credential markers in decoded labels |
+| `cargo test --manifest-path desktop/Cargo.toml --locked --offline` | 31 passed, including opening the last replica by clicking, session and revision checks, resizing to 800 × 480 and stopping after the first revision |
+| `cargo build --workspace --release --locked --offline` and `cargo build --manifest-path desktop/Cargo.toml --release --locked --offline` | Both passed |
+| `cargo tree --workspace --locked --offline --prefix none` | Headless dependency graph contains no GPUI or desktop crate |
+| `cargo run -p klyro-cli --locked --offline` | Printed the synthetic workload observation and successful terminal event |
+| `cargo check --manifest-path desktop/Cargo.toml --features hot-reload --locked --offline` | Development feature compiled. The watcher was left to the owner. |
+| `cargo run --manifest-path desktop/Cargo.toml --features capture --locked --offline -- --capture <temporary-directory>` | Reviewed both native 2240 × 1442 frames after the scroll fix. All three rows are visible, and the selected row matches the pod and event in the inspector. [Dark](reviews/phase-03/replica-inspector.png) · [Light](reviews/phase-03/replica-inspector-light.png) |
+
+**Scope and blockers.** The offline provider emits two fixed example revisions. The catalog supports four component types and one local inspection action. Verification used synthetic fixtures throughout. There are no open implementation blockers for this review.
+
+**Exact next action:** Owner opens **Checkout rollout**, asks **Which replica failed its readiness check?**, selects **checkout-api-9db2** and reviews the recorded event. Owner decides whether to authorize Phase 04.
+
+## Previous checkpoint — Phase 03 native replica inspection
+
+The desktop now displays both fixture revisions. A native interaction test clicked the unready replica, opened its pod evidence and verified that a stale revision or a selection from another session cannot change the inspector. The first native capture exposed duplicate replica names in the reply. Removed the duplicate list and fixed a transcript scroll issue that put the last replica below the viewport after layout settled. The targeted native click test passes after the fix.
+
+**Exact next action:** Re-run the full desktop and headless suites, capture both appearances from the updated binary, review the images and publish the Phase 03 handoff.
+
+## Previous checkpoint — Phase 03 protocol spike
+
+The published approval checkpoint is `18fd930`. Compared the four pinned upstream implementations and selected a restricted json-render SpecStream catalog. Four offline tests in `klyro-genui` pass. They cover an actual two-revision investigation, rollback and retry, schema and action rejection, cycles, orphans, and cumulative byte, depth and node limits. [Adapter decision](adr/0005-native-result-surfaces.md)
+
+**Exact next action:** Feed the two fixture frames through the agent runtime, render the resulting tree with native Kit controls, and verify row selection against the originating turn.
+
+## Previous checkpoint — Phase 03 authorized
 
 The owner approved advancing from Phase 02 at `923629f`. Work continues on `codex/phase-03-generative-ui`. The existing headless component model has four node types and per-field checks. It needs a bounded wire decoder, ordered updates and a native renderer. The first slice will let an engineer select a replica in an offline investigation reply and inspect its recorded evidence.
 

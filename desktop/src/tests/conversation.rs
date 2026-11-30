@@ -161,3 +161,114 @@ fn run_activity_and_streamed_paragraphs_follow_the_original_turn(cx: &mut TestAp
         assert!(sessions.all()[1].turns.is_empty());
     });
 }
+
+#[gpui_kit::test]
+fn generated_replica_results_open_only_the_originating_evidence(cx: &mut TestAppContext) {
+    use crate::workspace::ReplicaIntent;
+    use std::time::Duration;
+    let (shell, mut harness) = workspace(cx);
+    let cx = &mut harness;
+    cx.simulate_input("Which replica is not ready?");
+    cx.simulate_keystrokes("enter");
+    cx.executor().advance_clock(Duration::from_millis(900));
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let store = shell.read(cx).sessions();
+        assert_eq!(
+            store.all()[0].turns[0].surface.as_ref().unwrap().revision(),
+            1
+        );
+    });
+    assert!(cx.debug_bounds("inspect-checkout-api-9db2").is_none());
+    cx.executor().advance_clock(Duration::from_secs(2));
+    cx.run_until_parked();
+    let failed = cx
+        .debug_bounds("inspect-checkout-api-9db2")
+        .unwrap()
+        .center();
+    cx.update(|_, cx| {
+        let scroll = shell.read(cx).transcript_scroll();
+        assert!(
+            scroll.bounds().contains(&failed),
+            "button {failed:?} outside viewport {:?}, scroll {:?} max {:?}",
+            scroll.bounds(),
+            scroll.offset(),
+            scroll.max_offset()
+        );
+    });
+    cx.simulate_click(failed, Modifiers::none());
+    let request = cx.update(|_, cx| {
+        let store = shell.read(cx).sessions();
+        let session = store.active().unwrap();
+        assert_eq!(session.selected_replica, Some("checkout-api-9db2"));
+        ReplicaIntent {
+            session: session.id,
+            turn: 0,
+            revision: 2,
+            table: "pods".into(),
+            pod: "checkout-api-7cf8",
+        }
+    });
+    // Old revisions, controls without a selection binding, and other fixtures can't change the inspector.
+    cx.update(|_, cx| {
+        shell.update(cx, |ws, cx| {
+            for invalid in [
+                ReplicaIntent {
+                    revision: 1,
+                    ..request.clone()
+                },
+                ReplicaIntent {
+                    table: "heading".into(),
+                    ..request.clone()
+                },
+                ReplicaIntent {
+                    pod: "queue-worker-b15a",
+                    ..request.clone()
+                },
+            ] {
+                ws.inspect_replica(&invalid, cx);
+                assert_eq!(
+                    ws.sessions().active().unwrap().selected_replica,
+                    Some("checkout-api-9db2")
+                );
+            }
+        })
+    });
+    cx.simulate_keystrokes("ctrl-pagedown");
+    cx.update(|_, cx| {
+        shell.update(cx, |ws, cx| {
+            ws.inspect_replica(&request, cx);
+            assert_eq!(ws.sessions().active().unwrap().selected_replica, None);
+        })
+    });
+    cx.simulate_keystrokes("ctrl-pageup");
+    cx.simulate_resize(size(px(800.), px(480.)));
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("evidence").is_some());
+    cx.update(|_, cx| {
+        assert_eq!(
+            shell.read(cx).sessions().active().unwrap().selected_replica,
+            Some("checkout-api-9db2")
+        )
+    });
+}
+
+#[gpui_kit::test]
+fn stopping_after_the_first_surface_keeps_it_and_suppresses_later_rows(cx: &mut TestAppContext) {
+    use std::time::Duration;
+    let (shell, mut harness) = workspace(cx);
+    let cx = &mut harness;
+    cx.simulate_input("Read fixture readiness");
+    cx.simulate_keystrokes("enter");
+    cx.executor().advance_clock(Duration::from_millis(900));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("escape");
+    cx.executor().advance_clock(Duration::from_secs(3));
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let turn = &shell.read(cx).sessions().active().unwrap().turns[0];
+        assert!(matches!(turn.state, crate::sessions::RunState::Stopped));
+        assert_eq!(turn.surface.as_ref().unwrap().revision(), 1);
+    });
+    assert!(cx.debug_bounds("inspect-checkout-api-9db2").is_none());
+}

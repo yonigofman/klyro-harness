@@ -22,7 +22,24 @@ impl Workspace {
         let Some(s) = self.store.active() else {
             return v_flex();
         };
+        let scroll = self.scroll.clone();
+        let previous_max = self.previous_scroll_max.clone();
+        let has_result = s.turns.last().is_some_and(|t| t.surface.is_some());
         let viewport = v_flex()
+            .on_children_prepainted(move |_, window, cx| {
+                // Markdown can remeasure after the final result event. Keep the
+                // bottom visible only when the reader was already at that edge.
+                let new_max = scroll.max_offset().y;
+                let old_max = previous_max.replace(Some(new_max));
+                if has_result
+                    && old_max.is_some_and(|old| {
+                        new_max > old && (scroll.offset().y + old).abs() <= px(1.)
+                    })
+                {
+                    scroll.scroll_to_bottom();
+                    window.defer(cx, |window, _| window.refresh());
+                }
+            })
             .id(("conversation", self.store.active_index()))
             .track_scroll(&self.scroll)
             .overflow_y_scroll()
@@ -260,6 +277,9 @@ impl Workspace {
                     },
                 );
             exchange = exchange.child(reply);
+            if let (Some(surface), Some(evidence)) = (&turn.surface, turn.evidence) {
+                exchange = exchange.child(self.generated_result(index, surface, evidence, cx));
+            }
             if !turn.activity.is_empty() {
                 exchange = exchange.child(conversation::run_activity(
                     index,

@@ -22,12 +22,18 @@ impl Workspace {
         fixture: &'static str,
         cx: &mut Context<Self>,
     ) {
+        let show_replicas = self
+            .store
+            .by_id(session)
+            .and_then(|s| s.turns.get(turn))
+            .is_some_and(|t| t.evidence.is_some());
         self.cancel_run(session);
         let cancel = CancellationToken::new();
         self.runs.insert(session, cancel.clone());
         let timer = cx.background_executor().clone();
         cx.spawn(async move |workspace, cx| {
-            let mut provider = FixtureProvider::new(move |duration| timer.timer(duration));
+            let mut provider = FixtureProvider::new(move |duration| timer.timer(duration))
+                .with_replica_surface(show_replicas);
             let _ = run(
                 Request {
                     id,
@@ -49,7 +55,10 @@ impl Workspace {
                         else {
                             return;
                         };
-                        if !matches!(event.kind, EventKind::AnswerDelta(_)) {
+                        if !matches!(
+                            event.kind,
+                            EventKind::AnswerDelta(_) | EventKind::Surface(_)
+                        ) {
                             entry.activity.push(event.clone());
                         }
                         if entry.state == RunState::Stopped {
@@ -57,6 +66,7 @@ impl Workspace {
                             return;
                         }
                         match event.kind {
+                            EventKind::Surface(surface) => entry.surface = Some(surface),
                             EventKind::AnswerDelta(text) => {
                                 entry.answer.get_or_insert_with(String::new).push_str(&text);
                                 entry.state = RunState::Streaming;

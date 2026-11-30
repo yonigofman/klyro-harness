@@ -9,6 +9,9 @@
 //! visible, and where focus is.
 mod commands;
 mod execution;
+mod generated;
+#[cfg(any(test, feature = "capture"))]
+pub(crate) use generated::ReplicaIntent;
 mod inspector;
 mod layout;
 mod palette;
@@ -55,6 +58,7 @@ pub struct Workspace {
     rail: bool,
     events_tab: bool,
     scroll: ScrollHandle,
+    previous_scroll_max: std::rc::Rc<std::cell::Cell<Option<Pixels>>>,
     sidebar_scroll: ScrollHandle,
     brand: Brand,
 }
@@ -125,6 +129,7 @@ impl Workspace {
             start_focus,
             events_tab: false,
             scroll: ScrollHandle::new(),
+            previous_scroll_max: Default::default(),
             sidebar_scroll: ScrollHandle::new(),
             brand: Brand::new(),
         }
@@ -301,6 +306,7 @@ impl Workspace {
         window.set_window_title(&format!("{} · Klyro", self.active_session().title));
         self.events_tab = false;
         self.scroll = ScrollHandle::new();
+        self.previous_scroll_max = Default::default();
         self.focus_composer(&FocusComposer, window, cx);
         cx.notify();
     }

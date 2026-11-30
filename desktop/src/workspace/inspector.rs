@@ -6,6 +6,7 @@ use crate::ui::{self, caption, technical};
 use gpui_kit::assets::IconName as Glyph;
 use gpui_kit::component::{
     ActiveTheme, Icon, Sizable,
+    button::{Button, ButtonVariants},
     description_list::DescriptionList,
     h_flex,
     label::Label,
@@ -61,8 +62,62 @@ impl Workspace {
                         .child(Label::new(snapshot.event)),
                 )
                 .child(technical(snapshot.detail, cx));
+        } else if let Some(pod) = snapshot
+            .pods
+            .iter()
+            .find(|pod| Some(pod.name) == s.selected_replica)
+        {
+            panel = panel
+                .child(
+                    h_flex().child(
+                        Button::new("back-to-workload")
+                            .small()
+                            .ghost()
+                            .icon(Glyph::ChevronLeft)
+                            .label(snapshot.workload)
+                            .accessibility_label("Back to deployment")
+                            .on_click(cx.listener(|this, _, _, cx| this.inspect(false, cx))),
+                    ),
+                )
+                .child(
+                    v_flex().gap_1().child(caption("Pod", cx)).child(
+                        technical(pod.name, cx)
+                            .text_size(px(ui::RESOURCE_SIZE))
+                            .font_weight(FontWeight::SEMIBOLD),
+                    ),
+                )
+                .child(
+                    DescriptionList::horizontal()
+                        .bordered(false)
+                        .columns(1)
+                        .small()
+                        .item(
+                            caption("Readiness", cx).into_any_element(),
+                            ui::replica_status(pod.ready, cx).into_any_element(),
+                            1,
+                        )
+                        .item(
+                            caption("Namespace", cx).into_any_element(),
+                            technical("staging", cx).into_any_element(),
+                            1,
+                        )
+                        .item(
+                            caption("Source", cx).into_any_element(),
+                            Label::new("Local fixture").into_any_element(),
+                            1,
+                        ),
+                )
+                .when(!pod.ready, |panel| {
+                    panel.child(
+                        v_flex()
+                            .gap_1()
+                            .child(caption("Recorded event", cx))
+                            .child(Label::new(snapshot.event))
+                            .child(technical(snapshot.detail, cx)),
+                    )
+                });
         } else {
-            let (ready, total) = snapshot.replicas;
+            let (ready, total) = snapshot.readiness();
             panel = panel
                 .child(
                     v_flex().gap_1().child(caption("Deployment", cx)).child(
@@ -102,25 +157,16 @@ impl Workspace {
                         }))),
                 )
                 .child(v_flex().gap_2().child(caption("Replicas", cx)).children(
-                    snapshot.pods.iter().enumerate().map(|(i, pod)| {
+                    snapshot.pods.iter().map(|pod| {
                         h_flex()
-                            .id(("replica", i))
+                            .id(pod.name)
                             .tooltip(move |w, cx| {
-                                gpui_kit::component::tooltip::Tooltip::new(*pod).build(w, cx)
+                                gpui_kit::component::tooltip::Tooltip::new(pod.name).build(w, cx)
                             })
                             .gap_2()
                             .justify_between()
-                            .child(technical(*pod, cx).min_w_0().truncate())
-                            .child(
-                                Label::new(if i < ready { "Ready" } else { "Not ready" })
-                                    .flex_shrink_0()
-                                    .text_size(px(ui::CAPTION_SIZE))
-                                    .text_color(if i < ready {
-                                        cx.theme().muted_foreground
-                                    } else {
-                                        cx.theme().warning
-                                    }),
-                            )
+                            .child(technical(pod.name, cx).min_w_0().truncate())
+                            .child(ui::replica_status(pod.ready, cx))
                     }),
                 ))
                 .child(
@@ -155,6 +201,9 @@ impl Workspace {
     pub(super) fn inspect(&mut self, events: bool, cx: &mut Context<Self>) {
         self.show_evidence = true;
         self.events_tab = events;
+        if let Some(session) = self.store.active_mut() {
+            session.selected_replica = None;
+        }
         crate::prefs::update(cx, |prefs| prefs.set_inspector_visible(true));
         cx.notify();
     }

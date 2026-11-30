@@ -139,7 +139,10 @@ pub fn run_activity(
                         EventKind::Usage(counts) => {
                             format!("{} input · {} output tokens", counts.input, counts.output)
                         }
-                        EventKind::AnswerDelta(_) => return None,
+                        EventKind::SurfaceRejected(_) => {
+                            "Skipped an invalid result update".to_owned()
+                        }
+                        EventKind::Surface(_) | EventKind::AnswerDelta(_) => return None,
                     };
                     Some(caption(label, cx))
                 })),

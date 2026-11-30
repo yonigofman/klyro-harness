@@ -115,6 +115,8 @@ fn navigate_compose_and_resize(cx: &mut TestAppContext) {
                     prompt: prompt.clone(),
                     answer: Some("Test fixture.".into()),
                     activity: vec![],
+                    evidence: None,
+                    surface: None,
                     activity_expanded: false,
                     state: crate::sessions::RunState::Complete,
                 }));

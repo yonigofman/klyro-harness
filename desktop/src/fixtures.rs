@@ -4,7 +4,7 @@
 //! simulated.
 use crate::context::{ContextKind, ContextRef};
 use crate::conversation::ToolCall;
-use crate::sessions::{Session, SessionIds, Snapshot, State};
+use crate::sessions::{Replica, Session, SessionIds, Snapshot, State};
 use std::time::Duration;
 
 /// The sessions a local workspace opens with: one readable snapshot from today
@@ -43,15 +43,23 @@ pub const SAMPLES: &[Snapshot] = &[
         resource_id: "sample:deploy:staging:checkout-api",
         workload: "checkout-api",
         question: "Why is the checkout rollout stalled?",
-        answer: "Two of three replicas are ready. The new replica is running, but its readiness probe returns **HTTP 503**, so the endpoint controller keeps it out of the service.\n\n- `checkout-api-7cf8` — ready\n- `checkout-api-86a1` — ready\n- `checkout-api-9db2` — running, probe failing\n\n```\nGET /ready\n503 Service Unavailable\nx-dependency: payments (timeout after 2s)\n```\n\nThe rollout waits for the third replica, so it will stay at two of three until the probe passes.",
+        answer: "Two of three replicas are ready. The new replica, `checkout-api-9db2`, is running, but its readiness probe returns **HTTP 503**, so the endpoint controller keeps it out of the service.\n\n```\nGET /ready\n503 Service Unavailable\nx-dependency: payments (timeout after 2s)\n```\n\nThe rollout waits for the third replica, so it will stay at two of three until the probe passes.",
         event: "Readiness probe failed",
         detail: "GET /ready returned HTTP 503.",
         pods: &[
-            "checkout-api-7cf8",
-            "checkout-api-86a1",
-            "checkout-api-9db2",
+            Replica {
+                name: "checkout-api-7cf8",
+                ready: true,
+            },
+            Replica {
+                name: "checkout-api-86a1",
+                ready: true,
+            },
+            Replica {
+                name: "checkout-api-9db2",
+                ready: false,
+            },
         ],
-        replicas: (2, 3),
         tools: &[
             ToolCall {
                 name: "deployment.get",
@@ -77,8 +85,10 @@ pub const SAMPLES: &[Snapshot] = &[
         answer: "The worker exits when it reaches its memory limit. The last termination reason in this snapshot is **OOMKilled**, and the replica has not become ready since.\n\n```\nlastState.terminated.reason: OOMKilled\nresources.limits.memory: 256Mi\nworking_set_bytes: 255.6Mi\n```\n\nThe working set sits at the limit before each restart, so the limit is the binding constraint in this snapshot.",
         event: "Container restarted",
         detail: "Previous termination: OOMKilled.",
-        pods: &["queue-worker-b15a"],
-        replicas: (0, 1),
+        pods: &[Replica {
+            name: "queue-worker-b15a",
+            ready: false,
+        }],
         tools: &[
             ToolCall {
                 name: "deployment.get",

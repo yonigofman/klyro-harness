@@ -133,3 +133,10 @@ pub fn navigation_button(
             row.child(Label::new(title.to_owned()).w_full().min_w_0().truncate())
         })
 }
+
+/// Shared semantic readiness treatment for generated tables and the static inspector.
+pub fn replica_status(ready: bool, cx: &App) -> Label {
+    caption(if ready { "Ready" } else { "Not ready" }, cx)
+        .flex_shrink_0()
+        .when(!ready, |label| label.text_color(cx.theme().warning))
+}

@@ -1,0 +1,4 @@
+{"op":"add","path":"/root","value":"replicas"}
+{"op":"add","path":"/elements/replicas","value":{"type":"Column","props":{},"children":["heading","readiness"]}}
+{"op":"add","path":"/elements/heading","value":{"type":"Text","props":{"text":"Replica readiness"}}}
+{"op":"add","path":"/elements/readiness","value":{"type":"Metric","props":{"source":"readyReplicas"}}}

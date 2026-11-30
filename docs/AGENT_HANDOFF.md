@@ -38,4 +38,4 @@ A phase is complete only when every applicable acceptance criterion has evidence
 
 ## Current handoff
 
-Phase 03 is the latest authorized phase. Read the first checkpoint in [development status](STATUS.md) for the review gate, test evidence and exact next action. [ADR 0004](adr/0004-bounded-runs-and-local-provider.md) records the provider and persistence decisions for owner review.
+Phase 03 is ready for owner review. The desktop renders a two-stage fixture result and opens recorded pod evidence when a replica is selected. Review the first checkpoint and both native captures before deciding whether to authorize Phase 04. [Development status](STATUS.md) · [Native result protocol](adr/0005-native-result-surfaces.md) · [Provider and persistence decisions](adr/0004-bounded-runs-and-local-provider.md)
