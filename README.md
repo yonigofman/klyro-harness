@@ -20,3 +20,10 @@ The initial demo is offline and uses synthetic data. No credentials or cluster a
 - desktop: planned GPUI client; see docs/architecture.md
 
 Read AGENTS.md before implementing features. The first milestone is a read-only Kubernetes investigation with a native UI. No real provider, GPUI renderer or Kubernetes adapter is implemented yet.
+
+## Coding agent skills
+
+The repository includes custom skills plus a pinned third-party skill pack. See [docs/skills.md](docs/skills.md) for installation and review guidance.
+
+    python3 scripts/install-skills.py --list
+    python3 scripts/install-skills.py

@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "repo": "longbridge/gpui-kit",
+      "revision": "ae1551f29f254d98b385ee7555914473116b58c6",
+      "group": "core",
+      "paths": [
+        "skills/gpui-kit",
+        "skills/gpui-kit-design-guides"
+      ]
+    },
+    {
+      "repo": "AprilNEA/gpui-skills",
+      "revision": "3961d8cb27c345c04b592e79794eff0d278865ed",
+      "group": "optional",
+      "paths": [
+        "gpui",
+        "gpui-component"
+      ]
+    },
+    {
+      "repo": "onehr/gpui-skills",
+      "revision": "eb7aa9c15b3b8e75f91ad59f59d9fc1947f28438",
+      "group": "optional",
+      "paths": [
+        "skills/gpui-core",
+        "skills/gpui-components",
+        "skills/gpui-async",
+        "skills/gpui-elements",
+        "skills/gpui-events",
+        "skills/gpui-layout",
+        "skills/gpui-macros",
+        "skills/gpui-patterns",
+        "skills/gpui-router",
+        "skills/gpui-testing"
+      ]
+    },
+    {
+      "repo": "zed-industries/zed",
+      "revision": "90044a96850417fc8ffa2c119d092f7e797f47c9",
+      "group": "optional",
+      "paths": [
+        ".agents/skills/gpui-bench"
+      ]
+    },
+    {
+      "repo": "pbakaus/impeccable",
+      "revision": "89dd7ea1627fa5a68fc528212293fa9e46ee8972",
+      "group": "core",
+      "paths": [
+        ".agents/skills/impeccable"
+      ]
+    },
+    {
+      "repo": "heydamir/unslop",
+      "revision": "620163eedb3529d9cd23a3994ed8d287d06f760d",
+      "group": "core",
+      "paths": [
+        "skills/unslop"
+      ]
+    },
+    {
+      "repo": "Leonxlnx/taste-skill",
+      "revision": "952435f63acece7d2fcb4b4d3c1786c1c43603e0",
+      "group": "core",
+      "paths": [
+        "skills/taste-skill"
+      ]
+    },
+    {
+      "repo": "emilkowalski/skills",
+      "revision": "cdc447ac47ade70daa931b5134a56f9ba0b26e95",
+      "group": "vendored",
+      "paths": [
+        "skills/emil-design-eng"
+      ]
+    },
+    {
+      "repo": "apollographql/skills",
+      "revision": "2242854d8a4de5538d53dda1e16ea37461a17b75",
+      "group": "core",
+      "paths": [
+        "skills/rust-best-practices"
+      ]
+    },
+    {
+      "repo": "actionbook/rust-skills",
+      "revision": "5c40d3ad785193231b7d0dbfb8e1eb447e5edd94",
+      "group": "optional",
+      "paths": [
+        "skills/coding-guidelines",
+        "skills/m07-concurrency",
+        "skills/m10-performance",
+        "skills/domain-cloud-native"
+      ]
+    },
+    {
+      "repo": "magnus919/agent-skills",
+      "revision": "13a9d2cf7fa17099b6cd2c620eb777d840d38734",
+      "group": "core",
+      "paths": [
+        "kubernetes"
+      ]
+    },
+    {
+      "repo": "anthropics/skills",
+      "revision": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
+      "group": "optional",
+      "paths": [
+        "skills/frontend-design"
+      ]
+    },
+    {
+      "repo": "addyosmani/agent-skills",
+      "revision": "e997ac5b9a74eab332d5e9793bb38a38c8cfdd74",
+      "group": "optional",
+      "paths": [
+        "skills/frontend-ui-engineering"
+      ]
+    },
+    {
+      "repo": "iacavd/devops-security-agent-skills",
+      "revision": "0365f57a079b1332f95cf26e31dd2d5332a8399f",
+      "group": "optional",
+      "paths": [
+        "devops/orchestration/kubernetes-ops",
+        "devops/orchestration/argocd-gitops",
+        "devops/observability/prometheus-grafana",
+        "compliance/governance/policy-as-code"
+      ]
+    }
+  ]
+}

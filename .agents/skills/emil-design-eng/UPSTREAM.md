@@ -1,0 +1,1 @@
+Unmodified upstream skill from https://github.com/emilkowalski/skills/tree/cdc447ac47ade70daa931b5134a56f9ba0b26e95/skills/emil-design-eng. MIT license included. Apply visual principles to native GPUI; browser-specific instructions do not override Klyro project rules.
