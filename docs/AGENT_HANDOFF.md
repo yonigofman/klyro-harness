@@ -38,4 +38,6 @@ A phase is complete only when every applicable acceptance criterion has evidence
 
 ## Current handoff
 
-Phase 01.1 is awaiting the owner's visual review of the revised new-conversation flow. Start at the [current checkpoint](STATUS.md#current-handoff--phase-011-awaits-owner-visual-review) for the exact interaction, test results and screenshot comparisons. GPUI Kit adoption, the Agent Composer, the context picker and the hot-reload workflow are implemented. Preserve these when addressing review feedback. Phase 02 requires separate owner approval.
+Phase 01.1 is awaiting the owner's visual review of session management and the application surfaces. Start at the [current checkpoint](STATUS.md#current-handoff--phase-011-application-surfaces-await-owner-review) for the exact interaction, test results and review frames.
+
+Implemented and to be preserved: GPUI Kit adoption, the Agent Composer, the context picker, the hot-reload workflow, session management with a GPUI-free session store, the command palette, the settings window, native menus, persistent preferences, the reusable conversation components and the development-only gallery. Read [docs/architecture.md](architecture.md) before adding a surface: the desktop is organized by capability, and a new feature has one obvious module. Phase 02 requires separate owner approval.

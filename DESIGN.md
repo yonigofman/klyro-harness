@@ -39,4 +39,26 @@ The palette derives from the original Klyro export. Amber identifies the replica
 - Show the inspector when there is a readable snapshot. Preserve the width of textual readiness states as identifiers shrink. An empty workspace offers session creation. An empty session offers the editor.
 - Use Kit focus, hover, press, disabled and tooltip behavior. Keep the tool disclosure immediate so hidden actions leave keyboard navigation. Reuse the theme and trusted native primitives for future generated surfaces.
 
-[Phase 01.1 review and native frames](docs/reviews/phase-01-design-excellence.md)
+## Session management
+
+- Sessions are grouped as **Pinned**, then **Today**, **Yesterday** and **Older**, by local calendar day rather than elapsed hours. A band disappears when it is empty; the pinned band only exists when something is pinned.
+- A row is one surface. Selection is a filled row with stronger text, never a leading edge bar. The trailing `⋯` sits over that surface at a fixed 24 px lane, so a title never shifts when the menu appears.
+- The `⋯` menu is quiet at rest and appears on hover or on the current row. The same commands — Rename…, Pin, Duplicate, Delete… — are on the row's context menu, in the command palette, in the Session menu, and behind ⌘/Ctrl N, F2 and ⌘/Ctrl F.
+- Pinning and duplicating commit at once because they are reversible. Deleting opens an alert dialog that names the session and says what cannot be undone.
+- Renaming edits the title in place; Enter and leaving the field commit, Escape discards, and a blank title is rejected. The rail expands first, because a title is edited in the expanded sidebar.
+- The filter narrows the same grouping and offers a way back when nothing matches. In the rail, the search button expands the sidebar rather than hiding the capability.
+
+## Command palette, settings and development surfaces
+
+- The palette (⌘/Ctrl K) lists session commands, workspace commands and every open session, each with the shortcut it would otherwise hide. Escape clears the query, then leaves.
+- The settings window has eight sections under three headings: Workspace (Appearance, Keybindings), Agent (Models, Agent, Skills), Infrastructure (Connections, Permissions, MCP Servers). Appearance, layout and the default agent mode are live and persist; everything a later phase owns is shown as unavailable with its reason and a disabled control, never as an empty promise.
+- The component gallery is a development build only. It renders the tokens, typography, button variants, interaction states and inputs from the same theme the product uses.
+
+## Conversation
+
+- A finding is Markdown: emphasis, lists and fenced code come from the author of the fixture, not from a special case in the view. A partial answer is cut at a paragraph break so the text stays valid while it streams.
+- A turn reports its state while it is working and says nothing when it is finished, because the answer is the evidence that it finished. A stopped turn says so in warning ink with its own glyph.
+- Recorded tool calls stay behind one disclosure that counts them, with the call, what it returned and how long it took on stable columns.
+- Message actions are a copy and a re-read. Copying puts the Markdown on the clipboard and reports it in a toast, because that result is not visible anywhere else.
+
+[Phase 01.1 review and native frames](docs/reviews/phase-01-design-excellence.md) · [Session management and application surfaces](docs/reviews/phase-01-1/README.md)

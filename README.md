@@ -25,7 +25,13 @@ Open **Checkout rollout**, expand **2 recorded tool calls** and click `deploymen
 
 The agent composer accepts multiline prompts. Enter sends, Shift+Enter inserts a line and Escape closes suggestions or stops a simulation from the editor. Type `@` for sample resources or `/` for skills and commands. The paperclip opens **Attach context** above the composer. Search all fixtures or choose Files, Resources, Logs or Metrics. Enter toggles a result and Escape returns to the draft. Recent selections stay within the session. Worker restarts includes a recoverable mock catalog read failure. Click a context chip to remove it. Search the mock model picker for **Swift** to try a model with fixed reasoning. Each session retains its draft, controls and conversation until the app closes.
 
-Tab and Shift-Tab navigate controls. On macOS, ⌘L focuses the prompt, ⇧⌘E toggles the inspector and ⌘N creates a session. Other platforms use Ctrl for those shortcuts. Ctrl+Page Up and Ctrl+Page Down switch sessions. The desktop uses Longbridge GPUI Kit 0.12.0. See the [workspace](docs/screenshots/phase-01-workspace.png) and [context picker](docs/screenshots/phase-01-context-picker.png).
+### Managing sessions
+
+The sidebar groups sessions as Pinned, Today, Yesterday and Older. Hover a row for its `⋯` menu, or right-click it, for **Rename…**, **Pin**, **Duplicate** and **Delete…**. A duplicate copies the conversation, the attached evidence and the unsent draft. Deleting asks first and names the session. Rename edits the title in place: Enter commits, Escape discards. The field under **New session** filters the list.
+
+Press ⌘/Ctrl K for the command palette, which lists every session command, every workspace command and every open session with its shortcut. ⌘/Ctrl , opens the settings window: Appearance, Keybindings, Models, Agent, Skills, Connections, Permissions and MCP Servers. Appearance, the sidebar and inspector defaults and the agent mode persist between runs; the sections a later phase owns say so and stay disabled.
+
+Tab and Shift-Tab navigate controls. On macOS, ⌘L focuses the prompt, ⇧⌘E toggles the inspector, ⌘B toggles the sidebar, ⌘N creates a session, ⌘F finds one and F2 renames the current one. Other platforms use Ctrl for those shortcuts. Ctrl+Page Up and Ctrl+Page Down switch sessions, and Shift+F10 opens the focused row's menu. The desktop uses Longbridge GPUI Kit 0.12.0. See the [session sidebar](docs/reviews/phase-01-1/sessions-grouped.png), the [command palette](docs/reviews/phase-01-1/command-palette.png) and the [settings window](docs/reviews/phase-01-1/settings-appearance.png).
 
 ## Desktop development
 
@@ -41,7 +47,17 @@ GPUI Kit 0.12.0 resolves gpui-pre 0.3.15. The backend includes the Subsecond ren
 
 The launcher recognizes macOS, Linux and Windows POSIX shells (MSYS/MinGW). Only Apple Silicon macOS was exercised. DX 0.7.10 can also crash while loading a patch to a larger view. If the host or installed DX version is unsupported, DX exits with an error, or its log reports a native child crash, the launcher uses watchexec to rebuild and restart on changes to Rust sources, assets, the manifest or the lockfile. Use `just dev-watch` directly when an edit requires a fresh process. A restart clears in-memory sessions. Ctrl+C stops the active development command. Both recipes also run directly through `scripts/dev.sh` and `scripts/dev.sh --watch`.
 
+### Component gallery and review frames
+
+A development build includes a component gallery — the tokens, typography, button variants, interaction states and inputs on their own, in either appearance. Open it from the Klyro menu, or from the command palette. Release builds exclude it.
+
+Re-render the review frames from the real windows with the capture feature:
+
+    cargo run --manifest-path desktop/Cargo.toml --offline --features capture -- --capture docs/reviews/phase-01-1
+
 ## Architecture
+
+The desktop is organized by capability: `app`/`actions`/`prefs` for the application lifecycle, `sessions` for the domain, `workspace` for the window's surfaces, `conversation`/`composer`/`context_picker` for reusable components, `settings` and `gallery` for the other windows, `ui` for tokens and theme, and `fixtures` for every mock value. See [docs/architecture.md](docs/architecture.md) and [ADR 0003](docs/adr/0003-desktop-feature-modules.md).
 
 - agent: bounded execution loop and provider/tool contracts
 - policy: read-only default; mutations are blocked until trusted approval infrastructure exists

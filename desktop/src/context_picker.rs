@@ -1,4 +1,5 @@
-use crate::context::{ContextKind, ContextRef, FIXTURES};
+use crate::context::{ContextKind, ContextRef};
+use crate::fixtures::FIXTURES;
 use crate::ui;
 use gpui_kit::{
     assets::IconName as Glyph,
@@ -71,6 +72,12 @@ impl ContextPicker {
     }
     pub fn selected(&self) -> &[ContextRef] {
         &self.selected
+    }
+    /// Replaces the staged references, as when a duplicated session adopts the
+    /// original's draft.
+    pub fn set_selected(&mut self, items: Vec<ContextRef>, cx: &mut Context<Self>) {
+        self.selected = items;
+        cx.notify();
     }
     pub fn take_selected(&mut self, cx: &mut Context<Self>) -> Vec<ContextRef> {
         cx.notify();

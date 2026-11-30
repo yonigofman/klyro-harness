@@ -1,0 +1,215 @@
+//! Development-only review frames: the real application windows, rendered by
+//! the platform's own renderer and saved as PNGs.
+//!
+//! It runs inside the ordinary application loop, so a frame is the same thing
+//! an owner sees on screen, never a mock-up. Build it explicitly:
+//!
+//! ```text
+//! cargo run --manifest-path desktop/Cargo.toml --offline --features capture \
+//!   -- --capture docs/reviews/phase-01-1
+//! ```
+//!
+//! Ordinary and release builds exclude this module.
+use crate::app;
+use crate::ui;
+use crate::workspace::Workspace;
+use gpui_kit::component::ThemeMode;
+use gpui_kit::{
+    AnyWindowHandle, App, AppContext as _, AsyncApp, Bounds, Entity, Pixels, Size, TitlebarOptions,
+    Window, WindowBounds, WindowOptions, px, size,
+};
+use std::error::Error;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+const WORKSPACE: Size<Pixels> = Size {
+    width: px(1120.),
+    height: px(720.),
+};
+const COMPACT: Size<Pixels> = Size {
+    width: px(800.),
+    height: px(480.),
+};
+
+/// Renders every review frame into `dir`, then quits.
+pub fn run(dir: PathBuf) {
+    gpui_kit::application()
+        .with_assets(gpui_kit::assets::AllAssets)
+        .run(move |cx| {
+            app::init(cx);
+            let dir = dir.clone();
+            std::fs::create_dir_all(&dir).expect("the capture directory can be created");
+            let (window, workspace) = open(WORKSPACE, false, cx);
+            cx.spawn(async move |cx: &mut AsyncApp| {
+                let shots = Shots { dir };
+                if let Err(error) = shots.all(window, workspace, cx).await {
+                    eprintln!("capture failed: {error}");
+                }
+                cx.update(|cx| cx.quit());
+            })
+            .detach();
+            cx.activate(false);
+        });
+}
+
+struct Shots {
+    dir: PathBuf,
+}
+
+impl Shots {
+    async fn all(
+        &self,
+        window: AnyWindowHandle,
+        workspace: Entity<Workspace>,
+        cx: &mut AsyncApp,
+    ) -> Result<(), Box<dyn Error>> {
+        settle(cx).await;
+
+        // The session sidebar: a pinned band above the recency groups.
+        cx.update(|cx| {
+            workspace.update(cx, |shell, cx| {
+                let order = shell.sessions().order("", std::time::SystemTime::now());
+                if let Some(id) = order.get(1).copied() {
+                    shell.toggle_pin(id, cx);
+                }
+            })
+        });
+        self.shot(window, "sessions-grouped", cx).await?;
+
+        // The same workspace in the light appearance.
+        cx.update(|cx| ui::apply_mode(ThemeMode::Light, cx));
+        self.shot(window, "sessions-light", cx).await?;
+        cx.update(|cx| ui::apply_mode(ThemeMode::Dark, cx));
+
+        // The transcript: a Markdown finding with its recorded reads open.
+        cx.update(|cx| {
+            workspace.update(cx, |shell, cx| {
+                shell.expand_tool_calls(cx);
+            })
+        });
+        self.shot(window, "conversation-evidence", cx).await?;
+
+        // The command palette over the workspace.
+        // The palette is a modal layer, so it is driven through the
+        // workspace rather than through the focused element's key path.
+        let palette = |cx: &mut AsyncApp| {
+            cx.update(|cx| {
+                window
+                    .update(cx, |_, window, cx| {
+                        workspace.update(cx, |shell, cx| {
+                            shell.toggle_palette(&crate::actions::ToggleCommands, window, cx)
+                        })
+                    })
+                    .ok();
+            });
+        };
+        palette(cx);
+        self.shot(window, "command-palette", cx).await?;
+        palette(cx);
+        settle(cx).await;
+
+        // Deleting names the session and its consequence before it happens.
+        cx.update(|cx| {
+            window
+                .update(cx, |_, window, cx| {
+                    workspace.update(cx, |shell, cx| {
+                        if let Some(active) = shell.sessions().active_id() {
+                            shell.confirm_delete(active, window, cx);
+                        }
+                    })
+                })
+                .ok();
+        });
+        self.shot(window, "delete-confirmation", cx).await?;
+
+        // An empty workspace and a fresh session.
+        let (empty_window, empty) = cx.update(|cx| open(WORKSPACE, true, cx));
+        settle(cx).await;
+        self.shot(empty_window, "empty-workspace", cx).await?;
+        cx.update(|cx| {
+            empty_window
+                .update(cx, |_, window, cx| {
+                    empty.update(cx, |shell, cx| {
+                        shell.new_session(&crate::actions::NewSession, window, cx)
+                    })
+                })
+                .ok();
+        });
+        self.shot(empty_window, "new-session", cx).await?;
+
+        // The collapsed rail at the minimum window size.
+        let (compact, _) = cx.update(|cx| open(COMPACT, false, cx));
+        settle(cx).await;
+        self.shot(compact, "compact-rail", cx).await?;
+
+        // The settings window and the development gallery.
+        cx.update(crate::settings::open);
+        settle(cx).await;
+        let settings = cx.update(|cx| cx.windows().last().copied());
+        if let Some(settings) = settings {
+            self.shot(settings, "settings-appearance", cx).await?;
+        }
+        cx.update(crate::gallery::open);
+        settle(cx).await;
+        let gallery = cx.update(|cx| cx.windows().last().copied());
+        if let Some(gallery) = gallery {
+            self.shot(gallery, "component-gallery", cx).await?;
+        }
+        Ok(())
+    }
+
+    async fn shot(
+        &self,
+        window: AnyWindowHandle,
+        name: &str,
+        cx: &mut AsyncApp,
+    ) -> Result<(), Box<dyn Error>> {
+        // An inactive window is not redrawn by the display link, so the frame
+        // is laid out and painted here. An overlay mounts on the frame after
+        // the one that opened it, so several passes run before the read back.
+        for _ in 0..3 {
+            settle(cx).await;
+            cx.update(|cx| {
+                window
+                    .update(cx, |_, window, cx| {
+                        window.refresh();
+                        window.draw(cx).clear(cx);
+                    })
+                    .ok();
+            });
+        }
+        let frame = cx.update(|cx| window.update(cx, |_, window, _| window.render_to_image()))?;
+        write(&self.dir, name, frame?)
+    }
+}
+
+fn write(dir: &Path, name: &str, frame: image::RgbaImage) -> Result<(), Box<dyn Error>> {
+    let path = dir.join(format!("{name}.png"));
+    frame.save(&path)?;
+    println!("captured {}", path.display());
+    Ok(())
+}
+
+/// Waits for the window to lay out and paint the pending state.
+async fn settle(cx: &mut AsyncApp) {
+    cx.background_executor()
+        .timer(Duration::from_millis(120))
+        .await;
+}
+
+fn open(bounds: Size<Pixels>, empty: bool, cx: &mut App) -> (AnyWindowHandle, Entity<Workspace>) {
+    let options = WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, bounds, cx))),
+        window_min_size: Some(size(px(800.), px(480.))),
+        titlebar: Some(TitlebarOptions {
+            title: Some("Klyro".into()),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let (window, workspace) = gpui_kit::open_window(options, cx, |window: &mut Window, cx| {
+        cx.new(|cx| Workspace::launch(empty, window, cx))
+    })
+    .expect("open a capture window");
+    (window, workspace)
+}

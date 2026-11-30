@@ -10,8 +10,15 @@ publish = false
 # GPUI Kit 0.12 does not forward this feature. Cargo unifies the backend
 # below with the exact gpui-pre crate already selected by the Kit.
 hot-reload = ["dep:gpui-pre", "gpui-pre/hot-reload"]
+# Development only: `--capture <dir>` renders the review frames from the real
+# windows. Ordinary builds exclude the renderer hook and the PNG encoder.
+capture = ["gpui-kit/test-support", "dep:image"]
 
 [dependencies]
+# Local calendar days for the sidebar's recency grouping. Already compiled in
+# this graph through GPUI; no vendor-specific runtime dependency is added.
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+image = { version = "0.25", default-features = false, features = ["png"], optional = true }
 gpui-pre = { version = "=0.3.15", optional = true, default-features = false }
 gpui-kit = { version = "=0.12.0", default-features = false, features = ["gpui-pre", "component", "assets", "x11"] }
 
@@ -20,3 +27,6 @@ debug = 0
 
 [dev-dependencies]
 gpui-kit = { version = "=0.12.0", features = ["test-support"], default-features = false }
+# Saves the review frames the capture harness renders. Already in this graph
+# through GPUI's own image decoding.
+image = { version = "0.25", default-features = false, features = ["png"] }

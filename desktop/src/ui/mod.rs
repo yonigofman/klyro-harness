@@ -1,3 +1,12 @@
+//! The shared Klyro UI layer: design tokens, theme mapping, brand assets and
+//! the small component wrappers every surface reuses.
+//!
+//! Views compose Kit components through this module so the workspace, the
+//! settings window, the palette and any generated surface resolve one set of
+//! tokens. Nothing here knows about sessions or evidence.
+mod brand;
+pub use brand::Brand;
+
 use gpui_kit::component::{
     ActiveTheme, Sizable, Theme, ThemeMode,
     button::{Button, ButtonVariants},
@@ -25,8 +34,8 @@ pub const READING_WIDTH: f32 = 596.;
 
 pub fn install(cx: &mut App) {
     let fonts: &[&'static [u8]] = &[
-        include_bytes!("../assets/fonts/InstrumentSans.ttf"),
-        include_bytes!("../assets/fonts/JetBrainsMono.ttf"),
+        include_bytes!("../../assets/fonts/InstrumentSans.ttf"),
+        include_bytes!("../../assets/fonts/JetBrainsMono.ttf"),
     ];
     cx.text_system()
         .add_fonts(

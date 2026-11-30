@@ -1,5 +1,39 @@
 # Development status
 
+## Current handoff — Phase 01.1 application surfaces await owner review
+
+2026-11-30 · `main` · Apple Silicon macOS, Rust 1.100.1. This checkpoint adds session management and search, a command palette, a settings window, native menus, persistent preferences, reusable conversation components and a development component gallery, on top of a desktop architecture reorganized by capability. All work is local and uncommitted.
+
+**Exact next action for the owner:** Run `cargo run --manifest-path desktop/Cargo.toml --locked --offline`. In the sidebar, hover a row for its `⋯` menu and try Rename…, Pin, Duplicate and Delete…; right-click a row for the same commands. Filter with ⌘F. Press ⌘K for the palette and ⌘, for settings. Open the Klyro, Session, Edit and View menus in the menu bar. Record the visual decision here. Phase 02 requires separate approval. [Ten review frames and what each shows](reviews/phase-01-1/README.md)
+
+### What changed
+
+- **Session management.** A session now has a stable `SessionId`, a pinned flag, created and last-active timestamps, and a record shape for Phase 02 persistence. The sidebar groups sessions as Pinned, Today, Yesterday and Older by local calendar day, filters by title, and offers rename in place, duplicate (conversation, evidence and unsent draft), pin and delete behind an alert dialog that names the session. Every command is on the row's `⋯` menu, its context menu, the palette, the Session menu and a key binding.
+- **Application surfaces.** A keyboard-first command palette (⌘K), a settings window with eight sections, native Klyro/Session/Edit/View menus, and a development-only component gallery. Appearance, sidebar collapse, inspector visibility and the default agent mode persist to a `key = value` file in the platform's application-support directory.
+- **Conversation.** Findings are Markdown with fenced code, rendered by the Kit text view. Recorded tool calls are fixture data with what each read returned and how long it took. A turn reports reading, answering and stopped states, and a reply carries copy and re-read actions; copying reports itself in a toast.
+- **Architecture.** `desktop/src/main.rs` went from 1,253 lines to 48. The desktop is organized by capability with a GPUI-free `SessionStore` that owns ordering, grouping, filtering and the session transitions. No desktop file now exceeds about 475 lines. See [ADR 0003](adr/0003-desktop-feature-modules.md) and [docs/architecture.md](architecture.md).
+
+### Verification on 2026-11-30
+
+| Check | Result |
+| --- | --- |
+| `cargo fmt --all -- --check` | Passed |
+| `cargo clippy --workspace --all-targets -- -D warnings` | Passed |
+| `cargo test --workspace` | Passed, 4 headless tests |
+| Desktop `cargo clippy --all-targets -- -D warnings`, with and without `--features capture` | Passed |
+| `cargo test --manifest-path desktop/Cargo.toml --offline` | Passed, 22 tests: 13 UI integration tests and 9 unit tests |
+| `cargo build --manifest-path desktop/Cargo.toml --offline --release` | Passed |
+| Review frames | Ten Metal renders of the production windows, written by the committed capture harness |
+
+New coverage: session pin/rename/duplicate/delete through the real views, the filter and its empty state, the record Phase 02 persists, the palette opening and running a command, the settings and gallery windows opening once each, and pure tests for grouping, ordering, delete hand-over, the rename rules and the preferences file.
+
+### Limits
+
+- macOS on Apple Silicon only. Linux, Windows and a full VoiceOver walkthrough remain unverified.
+- The native menu bar cannot appear in a rendered frame; it was exercised by running the application.
+- Sessions, drafts and evidence stay in memory. Only presentation preferences are written to disk.
+- `chrono` is now a direct desktop dependency for local calendar days. It was already compiled in this graph through GPUI, so the dependency tree gains no new crate.
+
 ## Current handoff — Phase 01.1 awaits owner visual review
 
 2026-11-30 · `main` · Apple Silicon macOS. This checkpoint includes the Phase 00 baseline, both Cargo lockfiles, the native Phase 01 shell, the composer and context picker, the development watcher, and the Phase 01.1 design revisions. The implementation, tests and review frames are in Git. Model execution and infrastructure evidence are local fixtures.

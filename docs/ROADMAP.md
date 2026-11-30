@@ -1,6 +1,6 @@
 # Klyro implementation roadmap
 
-Phase 01.1 is awaiting owner review of the revised New session action and populated new conversation on Apple Silicon. The [design sprint review](reviews/phase-01-design-excellence.md) is the current checkpoint. The [final engineering and design audit](reviews/phase-01-final-audit.md) records native screenshots, interaction results, the successful in-process patch and an observed patch failure with restart recovery. See [development status](STATUS.md). Only phases 00–05 are the MVP. Later phases require explicit review. This document supersedes the older milestone ordering in docs/architecture.md.
+Phase 01.1 is awaiting owner review of the session management and application surfaces on Apple Silicon. Its [review frames and limits](reviews/phase-01-1/README.md) are the current checkpoint. The [design sprint review](reviews/phase-01-design-excellence.md) is the current checkpoint. The [final engineering and design audit](reviews/phase-01-final-audit.md) records native screenshots, interaction results, the successful in-process patch and an observed patch failure with restart recovery. See [development status](STATUS.md). Only phases 00–05 are the MVP. Later phases require explicit review. This document supersedes the older milestone ordering in docs/architecture.md.
 
 ## Phase 00 — Foundation validation
 
@@ -55,11 +55,16 @@ Owner-approved follow-up to the existing unpushed desktop implementation. Do not
 
 **Out of scope:** No real model, Kubernetes, terminal execution or final protocol commitment. If original design export is absent, do not invent exact brand assets.
 
-## Phase 01.1 — Design excellence
+## Phase 01.1 — Design excellence and application completeness
 
 - [x] Research native workspace, command picker, agent and infrastructure inspection references. Reconcile the original Klyro export with the shared theme.
 - [x] Ship the two licensed brand fonts, verify native shaping, refine the shell, transcript, composer, picker and inspector, and retain the offline Kit architecture.
 - [x] Review three visual passes, both appearances, the minimum window and the complete fixture-state gallery. Verify the desktop interactions, native disclosure accessibility, release build and headless boundary.
+- [x] Session management: stable identities, pinning with its own band, recency grouping, rename in place, duplicate, delete behind confirmation, row and context menus, filtering, and independent state when switching.
+- [x] Application surfaces: a keyboard-first command palette, a settings window with Appearance, Models, Connections, Agent, Permissions, Skills, MCP Servers and Keybindings, native application menus, consistent toasts, dialogs, tooltips and context menus, and persistent appearance and layout preferences.
+- [x] Reusable conversation components: prompt, reply, Markdown and code rendering, collapsible tool calls with execution states and message actions.
+- [x] A development-only component gallery for the themed components, variants and interaction states.
+- [x] Reorganize the desktop into feature modules with a GPUI-free session store, keeping behaviour, visuals, keyboard interactions and hot reload. Record the architecture in docs/architecture.md and [ADR 0003](adr/0003-desktop-feature-modules.md).
 - [ ] Owner reviews the running native shell and records visual approval. Phase 02 requires separate authorization.
 
 ## Phase 02 — Agent harness
