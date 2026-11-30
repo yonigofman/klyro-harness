@@ -27,3 +27,8 @@ The repository includes custom skills plus a pinned third-party skill pack. See 
 
     python3 scripts/install-skills.py --list
     python3 scripts/install-skills.py
+
+## Development handoff
+
+Start with [Codex handoff](docs/CODEX_HANDOFF.md), [product brief](docs/PRODUCT.md), [roadmap](docs/ROADMAP.md) and [current status](docs/STATUS.md). Phase 00 is next.
+

@@ -9,13 +9,7 @@ The current runtime is synchronous and dependency-free for an offline smoke test
 
 ## Milestones
 
-1. Offline agent loop and policy tests (this scaffold).
-2. GPUI shell, shared design tokens, session navigation and mock event stream.
-3. Read-only kube-rs integration using explicit context/namespace selection; scoped RBAC and redaction.
-4. Real model adapters, bounded streaming, cancellation, audit trail.
-5. Evaluate A2UI, OpenUI and json-render against native GPUI rendering. Keep the internal component model protocol-neutral.
-6. MCP and Agent Skills discovery with explicit trust and permission controls.
-7. GitOps change plans and trusted approvals bound to exact action, target, arguments and expiry.
+See docs/ROADMAP.md for the authoritative phased implementation plan and docs/STATUS.md for verified progress. Phase 00 is next.
 
 ## Safety
 
